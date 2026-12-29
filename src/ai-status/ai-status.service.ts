@@ -1,516 +1,225 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, MoreThanOrEqual } from 'typeorm';
-import { firstValueFrom, timeout } from 'rxjs';
+import { DataSource, EntityManager } from 'typeorm';
+import { checkProvider, ProviderCheck } from './ai-status.monitor';
+import { isConfirmed, legacyStatus, PROVIDERS, STATUS_BY_SEVERITY, Status } from './ai-status.providers';
+import { monitoringIntervalMs, monitoringSlot } from './ai-status.settings';
 
-import { AiStatusCheck } from './entities/ai-status-check.entity';
+const DAY_MS = 86_400_000;
+const MONITOR_LOCK = [76021, 1];
 
-// ─── Response Types ────────────────────────────────────────────────────────────
-
-/** Standard Atlassian Statuspage v2 response. */
-interface StatuspageResponse {
-  status: {
-    indicator: 'none' | 'minor' | 'major' | 'critical';
-    description: string;
-  };
+interface LatestRow {
+  provider: string;
+  checked_at: Date | null;
+  slot_at: Date | null;
+  status: Status | null;
+  description: string | null;
+  response_time_ms: number | null;
+  retry_after_at: Date | null;
+  last_success_at: Date | null;
+  last_success_status: Status | null;
+  last_success_response_time_ms: number | null;
+  legacy_id: number | null;
+  legacy_checked_at: Date | null;
+  legacy_status: Status | null;
+  legacy_latency_ms: number | null;
 }
 
-/** A single entry from Google Cloud's incidents.json feed. */
-interface GoogleIncident {
-  end: string | null;
-  severity: string;
-  affected_products: Array<{ title: string }>;
-  external_desc: string;
-}
-
-// ─── Provider Registry ────────────────────────────────────────────────────────
-
-/**
- * Response format variants:
- *
- *  statuspage    – Atlassian Statuspage v2 JSON (OpenAI, Anthropic, Mistral, Groq, etc.)
- *  google-incidents – Google Cloud incidents.json (Gemini)
- *  xai-rss       – xAI RSS/Atom feed (only machine-readable endpoint that works)
- *  unsupported   – Provider has no reliable public machine-readable endpoint
- */
-type ResponseFormat = 'statuspage' | 'google-incidents' | 'xai-rss' | 'unsupported';
-
-interface ProviderEndpoint {
-  /** Stored in DB, must fit column length: 50. */
-  name: string;
-  url: string;
-  format: ResponseFormat;
-  /** Human-readable note explaining why a provider is unsupported. */
-  unsupportedReason?: string;
-}
-
-const PROVIDERS: ProviderEndpoint[] = [
-  // ── Working providers (unchanged) ───────────────────────────────────────────
-  {
-    name: 'openai',
-    url: 'https://status.openai.com/api/v2/status.json',
-    format: 'statuspage',
-  },
-  {
-    name: 'anthropic',
-    url: 'https://status.anthropic.com/api/v2/status.json',
-    format: 'statuspage',
-  },
-  {
-    name: 'gemini',
-    url: 'https://status.cloud.google.com/incidents.json',
-    format: 'google-incidents',
-  },
-  {
-    name: 'deepseek',
-    url: 'https://status.deepseek.com/api/v2/status.json',
-    format: 'statuspage',
-  },
-
-  // ── Fixed providers ──────────────────────────────────────────────────────────
-  {
-    // xAI's status.x.ai returns 403 on all HTTP paths.
-    // The RSS/Atom feed at /feed.xml is publicly accessible and machine-readable.
-    name: 'xai',
-    url: 'https://status.x.ai/feed.xml',
-    format: 'xai-rss',
-  },
-
-  // ── Providers without a usable public machine-readable API ───────────────────
-  {
-    // status.mistral.ai is powered by Checkly, which does not expose a public
-    // unauthenticated JSON endpoint. The /api/v2/status.json path returns 404.
-    name: 'mistral',
-    url: '',
-    format: 'unsupported',
-    unsupportedReason:
-      'Mistral status page (Checkly) does not expose a public machine-readable API.',
-  },
-  {
-    // status.groq.com is a fully custom React-rendered HTML page.
-    // No JSON or Atom endpoint is available without authentication.
-    name: 'groq',
-    url: '',
-    format: 'unsupported',
-    unsupportedReason:
-      'Groq status page does not expose a public machine-readable API.',
-  },
-  {
-    // status.perplexity.ai uses Instatus. The authenticated REST API
-    // (https://api.instatus.com) requires an API key; no unauthenticated
-    // JSON endpoint is publicly accessible.
-    name: 'perplexity',
-    url: '',
-    format: 'unsupported',
-    unsupportedReason:
-      'Perplexity status page (Instatus) requires an API key, no public endpoint available.',
-  },
-];
-
-// Keywords used to filter Google incidents for AI-related services
-const GOOGLE_AI_KEYWORDS = [
-  'gemini',
-  'vertex',
-  'generative ai',
-  'model garden',
-  'cloud ai',
-];
-
-type StatusLabel = 'operational' | 'degraded' | 'outage' | 'unreachable' | 'error' | 'unsupported';
-
-/** Shape of a single day's aggregated data returned by getHistory(). */
-export interface DailyProviderStatus {
-  date: string;           // "YYYY-MM-DD" (UTC)
-  status: StatusLabel;
-  avg_latency: number | null;
+interface HistoryRow {
+  provider: string;
+  date: string;
+  severity: number;
   checks: number;
+  successful_checks: number;
+  operational_checks: number;
+  avg_latency: number | null;
+  response_samples: number;
+  response_time_sum_ms: number;
 }
 
-// ─── Service ──────────────────────────────────────────────────────────────────
+export interface DailyProviderStatus extends Omit<HistoryRow, 'provider' | 'severity'> {
+  status: string;
+  status_detail: Status;
+  avg_response_time_ms: number | null;
+}
 
 @Injectable()
 export class AiStatusService {
   private readonly logger = new Logger(AiStatusService.name);
+  private running = false;
+  readonly intervalMs = monitoringIntervalMs();
 
-  constructor(
-    private readonly httpService: HttpService,
-    @InjectRepository(AiStatusCheck)
-    private readonly repo: Repository<AiStatusCheck>,
-  ) { }
+  constructor(private readonly http: HttpService, private readonly dataSource: DataSource) {}
 
-  // ─── Public API ─────────────────────────────────────────────────────────────
-
-  /** Called by the scheduler. Checks all providers concurrently and persists results. */
-  async checkAndStoreAll(): Promise<void> {
-    this.logger.log(`Running AI status check for ${PROVIDERS.length} provider(s)…`);
-
-    const results = await Promise.allSettled(
-      PROVIDERS.map((p) => this.checkAndStore(p)),
-    );
-
-    for (const [i, result] of results.entries()) {
-      if (result.status === 'rejected') {
-        this.logger.error(
-          `Unexpected failure while checking "${PROVIDERS[i].name}": ${result.reason}`,
-        );
-      }
-    }
-  }
-
-  /** Returns the most-recent record for every tracked provider. */
-  async getLatest(): Promise<AiStatusCheck[]> {
-    const records = await Promise.all(
-      PROVIDERS.map(({ name }) =>
-        this.repo.findOne({
-          where: { provider: name },
-          order: { checked_at: 'DESC' },
-        }),
-      ),
-    );
-
-    return records.filter((r): r is AiStatusCheck => r !== null);
-  }
-
-  /**
-   * Returns daily-aggregated history grouped by provider.
-   *
-   * Shape:
-   * {
-   *   "openai": [
-   *     { "date": "2026-04-17", "status": "operational", "avg_latency": 295, "checks": 4 }
-   *   ],
-   *   ...
-   * }
-   *
-   * Day status priority (highest wins):
-   *   outage > degraded > operational > unsupported > error
-   */
-  async getHistory(days = 30): Promise<Record<string, DailyProviderStatus[]>> {
-    const since = new Date();
-    since.setDate(since.getDate() - days);
-
-    const rows = await this.repo.find({
-      where: { checked_at: MoreThanOrEqual(since) },
-      order: { checked_at: 'ASC' },
-    });
-
-    // ── Group rows by provider → UTC date ────────────────────────────────────
-    const buckets = new Map<string, Map<string, AiStatusCheck[]>>();
-
-    for (const row of rows) {
-      const provider = row.provider ?? 'unknown';
-      const date = this.toUtcDateString(row.checked_at ?? new Date());
-
-      if (!buckets.has(provider)) buckets.set(provider, new Map());
-      const days = buckets.get(provider)!;
-      if (!days.has(date)) days.set(date, []);
-      days.get(date)!.push(row);
-    }
-
-    // ── Aggregate each (provider, day) bucket ────────────────────────────────
-    const result: Record<string, DailyProviderStatus[]> = {};
-
-    for (const [provider, dayMap] of buckets) {
-      result[provider] = [];
-
-      // Iterate in insertion order (rows were fetched ASC, so dates are oldest→newest)
-      for (const [date, checkRows] of dayMap) {
-        const status = this.aggregateDayStatus(checkRows.map((r) => r.status ?? 'error'));
-
-        const latencies = checkRows
-          .map((r) => r.latency_ms)
-          .filter((l): l is number => l !== null && l !== undefined);
-
-        const avg_latency =
-          status === 'unsupported' || latencies.length === 0
-            ? null
-            : Math.round(latencies.reduce((sum, l) => sum + l, 0) / latencies.length);
-
-        result[provider].push({
-          date,
-          status,
-          avg_latency,
-          checks: checkRows.length,
-        });
-      }
-    }
-
-    return result;
-  }
-
-  /**
-   * Converts a Date to a UTC date string in "YYYY-MM-DD" format.
-   * Using UTC ensures consistency regardless of the server's local timezone.
-   */
-  private toUtcDateString(date: Date): string {
-    const y = date.getUTCFullYear();
-    const m = String(date.getUTCMonth() + 1).padStart(2, '0');
-    const d = String(date.getUTCDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-  }
-
-  /**
-   * Determines the representative status for a single day's worth of checks.
-   *
-   * Priority (highest wins):
-   *   outage > degraded > operational > unsupported > error
-   */
-  private aggregateDayStatus(statuses: string[]): StatusLabel {
-    const PRIORITY: StatusLabel[] = [
-      'outage',
-      'degraded',
-      'operational',
-      'unsupported',
-      'error',
-    ];
-
-    for (const candidate of PRIORITY) {
-      if (statuses.includes(candidate)) return candidate;
-    }
-
-    return 'error';
-  }
-
-  // ─── Core Check ─────────────────────────────────────────────────────────────
-
-  private async checkAndStore(provider: ProviderEndpoint): Promise<void> {
-    // Fast-path: persist unsupported providers immediately without an HTTP call.
-    if (provider.format === 'unsupported') {
-      const record = this.repo.create({
-        provider: provider.name,
-        status: 'unsupported',
-        latency_ms: null,
-        description: (provider.unsupportedReason ?? 'No public status API available.').substring(0, 300),
-      });
-      await this.repo.save(record);
-      this.logger.log(`[${provider.name}] saved, status=unsupported (no public API)`);
-      return;
-    }
-
-    const startMs = Date.now();
-    let status: StatusLabel = 'error';
-    let description = '';
-    let latency: number | null = null;
-
+  async checkAndStoreAll(slot = monitoringSlot(Date.now(), this.intervalMs)): Promise<void> {
+    if (this.running) return;
+    this.running = true;
     try {
-      const response = await firstValueFrom(
-        this.httpService
-          .get<unknown>(provider.url, { headers: { Accept: '*/*' } })
-          .pipe(timeout(10_000)),
-      );
+      await this.dataSource.transaction(async manager => {
+        const [{ acquired }] = await manager.query(
+          'SELECT pg_try_advisory_xact_lock($1::int, $2::int) AS acquired', MONITOR_LOCK,
+        );
+        if (!acquired) return;
 
-      latency = Date.now() - startMs;
-
-      let parsed: { status: StatusLabel; description: string };
-
-      switch (provider.format) {
-        case 'google-incidents':
-          parsed = this.parseGoogleIncidents(response.data);
-          break;
-        case 'xai-rss':
-          parsed = this.parseXaiRss(response.data);
-          break;
-        default:
-          parsed = this.parseStatuspage(response.data);
-      }
-
-      status = parsed.status;
-      description = parsed.description;
-    } catch (err: unknown) {
-      latency = Date.now() - startMs;
-
-      if (this.isNetworkOrTimeoutError(err)) {
-        status = 'unreachable';
-        description = 'Provider could not be reached within the timeout window.';
-      } else {
-        status = 'error';
-        description =
-          err instanceof Error ? err.message : 'Unknown error during status fetch.';
-      }
-
-      this.logger.warn(`[${provider.name}] ${status}: ${description}`);
+        const current: Array<{ provider: string; slot_at: Date; retry_after_at: Date | null }> =
+          await manager.query('SELECT provider, slot_at, retry_after_at FROM public.ai_status_current');
+        const byProvider = new Map(current.map(row => [row.provider, row]));
+        const now = Date.now();
+        const due = PROVIDERS.filter(provider => {
+          const row = byProvider.get(provider.id);
+          return 'url' in provider && (!row || (row.slot_at.getTime() < slot
+            && (!row.retry_after_at || row.retry_after_at.getTime() <= now)));
+        });
+        const checks = await Promise.all(due.map(provider => checkProvider(this.http, provider)));
+        for (const check of checks) {
+          if (!check) continue;
+          if (!isConfirmed(check.status)) this.logger.warn(`[${check.provider}] ${check.description}`);
+          await this.store(manager, new Date(slot), check);
+        }
+      });
+    } finally {
+      this.running = false;
     }
+  }
 
-    const record = this.repo.create({
-      provider: provider.name,
-      status,
-      latency_ms: latency,
-      description: description.substring(0, 300),
+  private async store(manager: EntityManager, slot: Date, check: ProviderCheck): Promise<void> {
+    const success = isConfirmed(check.status);
+    await manager.query(`
+      INSERT INTO public.ai_status_current AS current
+        (provider, slot_at, checked_at, status, description, response_time_ms, retry_after_at,
+         last_success_at, last_success_status, last_success_response_time_ms)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+      ON CONFLICT (provider) DO UPDATE SET
+        slot_at = EXCLUDED.slot_at,
+        checked_at = EXCLUDED.checked_at,
+        status = EXCLUDED.status,
+        description = EXCLUDED.description,
+        response_time_ms = EXCLUDED.response_time_ms,
+        retry_after_at = EXCLUDED.retry_after_at,
+        last_success_at = COALESCE(EXCLUDED.last_success_at, current.last_success_at),
+        last_success_status = COALESCE(EXCLUDED.last_success_status, current.last_success_status),
+        last_success_response_time_ms = CASE WHEN EXCLUDED.last_success_at IS NULL
+          THEN current.last_success_response_time_ms ELSE EXCLUDED.last_success_response_time_ms END
+    `, [check.provider, slot, check.checkedAt, check.status, check.description,
+      check.responseTimeMs, check.retryAfter, success ? check.checkedAt : null,
+      success ? check.status : null, success ? check.responseTimeMs : null]);
+
+    await manager.query(`
+      INSERT INTO public.ai_status_daily AS daily
+        (day, provider, severity, checks, successful_checks, operational_checks,
+         response_time_sum_ms, response_samples)
+      VALUES (($1::timestamptz AT TIME ZONE 'UTC')::date, $2, $3, 1, $4, $5, $6, $7)
+      ON CONFLICT (day, provider) DO UPDATE SET
+        severity = GREATEST(daily.severity, EXCLUDED.severity),
+        checks = daily.checks + EXCLUDED.checks,
+        successful_checks = daily.successful_checks + EXCLUDED.successful_checks,
+        operational_checks = daily.operational_checks + EXCLUDED.operational_checks,
+        response_time_sum_ms = daily.response_time_sum_ms + EXCLUDED.response_time_sum_ms,
+        response_samples = daily.response_samples + EXCLUDED.response_samples
+    `, [check.checkedAt, check.provider, STATUS_BY_SEVERITY.indexOf(check.status),
+      Number(success), Number(check.status === 'operational'),
+      check.responseTimeMs ?? 0, Number(check.responseTimeMs !== null)]);
+  }
+
+  async getLatest() {
+    const rows: LatestRow[] = await this.dataSource.query(`
+      SELECT provider.id AS provider, current.checked_at, current.slot_at, current.status, current.description,
+             current.response_time_ms, current.retry_after_at, current.last_success_at,
+             current.last_success_status, current.last_success_response_time_ms,
+             legacy.id AS legacy_id, legacy.checked_at AS legacy_checked_at,
+             legacy.status AS legacy_status, legacy.latency_ms AS legacy_latency_ms
+      FROM unnest($1::text[]) AS provider(id)
+      LEFT JOIN public.ai_status_current current ON current.provider = provider.id
+      LEFT JOIN LATERAL (
+        SELECT id, checked_at, status, latency_ms
+        FROM public.ai_status_checks AS previous
+        WHERE previous.provider = provider.id AND previous.status IN ('operational', 'degraded', 'outage')
+          AND current.last_success_at IS NULL
+        ORDER BY checked_at DESC, id DESC
+        LIMIT 1
+      ) legacy ON true
+    `, [PROVIDERS.map(p => p.id)]);
+
+    const now = Date.now();
+    const next = new Date(monitoringSlot(now, this.intervalMs) + this.intervalMs);
+    const completed = Math.max(0, ...rows.map(row => row.slot_at?.getTime() ?? 0));
+    const rowsByProvider = new Map(rows.map(row => [row.provider, row]));
+    return PROVIDERS.map(provider => {
+      const row = rowsByProvider.get(provider.id);
+      const monitoring = 'url' in provider;
+      const lastSuccessAt = monitoring ? row?.last_success_at ?? row?.legacy_checked_at ?? null : null;
+      const stale = lastSuccessAt !== null &&
+        (!row?.last_success_at || now - lastSuccessAt.getTime() >= 2 * this.intervalMs);
+      const status: Status = monitoring ? row?.status ?? 'unknown' : 'unsupported';
+      const description = monitoring ? row?.description ?? 'Awaiting a validated status check.' : provider.unsupportedReason;
+      const measured = monitoring ? row?.response_time_ms ?? null : null;
+      return {
+        id: monitoring ? row?.legacy_id ?? null : null,
+        provider: provider.id,
+        status: legacyStatus(status, stale && isConfirmed(status)),
+        checked_at: monitoring ? row?.checked_at ?? null : null,
+        latency_ms: stale ? null : measured,
+        description,
+        status_detail: status,
+        response_time_ms: measured,
+        monitoring: monitoring ? 'monitored' : 'unsupported',
+        source: provider.source,
+        retry_after_at: monitoring ? row?.retry_after_at ?? null : null,
+        last_successful_check: lastSuccessAt ? {
+          checked_at: lastSuccessAt,
+          status: row?.last_success_status ?? row?.legacy_status,
+          response_time_ms: row?.last_success_at ? row.last_success_response_time_ms : row?.legacy_latency_ms ?? null,
+          legacy: !row?.last_success_at,
+        } : null,
+        stale,
+        stale_after_ms: 2 * this.intervalMs,
+        monitoring_interval_ms: this.intervalMs,
+        next_check_at: next,
+        last_completed_slot_at: completed ? new Date(completed) : null,
+        server_time: new Date(now),
+      };
     });
-
-    await this.repo.save(record);
-    this.logger.log(
-      `[${provider.name}] saved, status=${status}, latency=${latency ?? '?'}ms`,
-    );
   }
 
-  // ─── Parsers ─────────────────────────────────────────────────────────────────
-
-  /**
-   * Atlassian Statuspage v2 JSON.
-   *
-   *  indicator  →  our label
-   *  ─────────────────────────
-   *  none       →  operational
-   *  minor      →  degraded
-   *  major      →  outage
-   *  critical   →  outage
-   */
-  private parseStatuspage(data: unknown): { status: StatusLabel; description: string } {
-    const body = data as StatuspageResponse;
-    const indicator = body?.status?.indicator;
-    const description = body?.status?.description ?? '';
-
-    let status: StatusLabel;
-    switch (indicator) {
-      case 'none':
-        status = 'operational';
-        break;
-      case 'minor':
-        status = 'degraded';
-        break;
-      case 'major':
-      case 'critical':
-        status = 'outage';
-        break;
-      default:
-        status = 'error';
+  async getHistory(days = 30): Promise<Record<string, DailyProviderStatus[]>> {
+    const window = Number.isFinite(days) ? Math.max(1, Math.min(366, Math.floor(days))) : 30;
+    const todayUtc = Math.floor(Date.now() / DAY_MS) * DAY_MS;
+    const since = new Date(todayUtc - (window - 1) * DAY_MS);
+    const rows: HistoryRow[] = await this.dataSource.query(`
+      WITH daily AS (
+        SELECT day, provider, severity, checks, successful_checks, operational_checks,
+               response_time_sum_ms, response_samples
+        FROM public.ai_status_daily
+        WHERE day >= ($1::timestamptz AT TIME ZONE 'UTC')::date
+        UNION ALL
+        SELECT (checked_at AT TIME ZONE 'UTC')::date AS day, provider,
+               MAX(COALESCE(array_position($2::text[], status) - 1, 1)) AS severity,
+               COUNT(*), COUNT(*) FILTER (WHERE status IN ('operational', 'degraded', 'outage')),
+               COUNT(*) FILTER (WHERE status = 'operational'),
+               COALESCE(SUM(latency_ms) FILTER (WHERE status IN ('operational', 'degraded', 'outage')), 0),
+               COUNT(latency_ms) FILTER (WHERE status IN ('operational', 'degraded', 'outage'))
+        FROM public.ai_status_checks
+        WHERE checked_at >= $1 AND provider = ANY($3::text[])
+        GROUP BY 1, 2
+      )
+      SELECT provider, to_char(day, 'YYYY-MM-DD') AS date, MAX(severity)::int AS severity,
+             SUM(checks)::int AS checks, SUM(successful_checks)::int AS successful_checks,
+             SUM(operational_checks)::int AS operational_checks,
+             SUM(response_samples)::int AS response_samples, SUM(response_time_sum_ms)::float8 AS response_time_sum_ms,
+             ROUND(SUM(response_time_sum_ms) / NULLIF(SUM(response_samples)::numeric, 0))::int AS avg_latency
+      FROM daily
+      GROUP BY provider, day
+      ORDER BY provider, day
+    `, [since, STATUS_BY_SEVERITY, PROVIDERS.map(p => p.id)]);
+    const result: Record<string, DailyProviderStatus[]> = {};
+    for (const row of rows) {
+      const { provider, severity, ...history } = row;
+      const status = STATUS_BY_SEVERITY[severity] ?? 'unknown';
+      (result[provider] ??= []).push({
+        ...history,
+        status: legacyStatus(status), status_detail: status, avg_response_time_ms: row.avg_latency,
+      });
     }
-
-    return { status, description };
-  }
-
-  /**
-   * Google Cloud incidents.json, filters for AI-related services.
-   *
-   *  no active AI incidents       →  operational
-   *  active + severity == high    →  outage
-   *  active + other severity      →  degraded
-   */
-  private parseGoogleIncidents(data: unknown): { status: StatusLabel; description: string } {
-    if (!Array.isArray(data)) {
-      return { status: 'error', description: 'Unexpected response format from Google.' };
-    }
-
-    const incidents = data as GoogleIncident[];
-
-    const activeAiIncidents = incidents.filter((incident) => {
-      if (incident.end !== null) return false;
-
-      const searchText = [
-        incident.external_desc ?? '',
-        ...(incident.affected_products ?? []).map((p) => p.title ?? ''),
-      ]
-        .join(' ')
-        .toLowerCase();
-
-      return GOOGLE_AI_KEYWORDS.some((kw) => searchText.includes(kw));
-    });
-
-    if (activeAiIncidents.length === 0) {
-      return { status: 'operational', description: 'All Gemini / AI systems operational.' };
-    }
-
-    const hasHighSeverity = activeAiIncidents.some(
-      (i) => i.severity?.toLowerCase() === 'high',
-    );
-
-    const summary = activeAiIncidents
-      .map((i) => i.external_desc)
-      .filter(Boolean)
-      .join(' | ');
-
-    return {
-      status: hasHighSeverity ? 'outage' : 'degraded',
-      description: summary || 'Active AI-related incident detected.',
-    };
-  }
-
-  /**
-   * xAI RSS/Atom feed at https://status.x.ai/feed.xml.
-   *
-   * The feed contains one entry per incident. Each entry carries a "severity"
-   * field injected into the description. A "Resolved" timestamp in an entry
-   * means the incident is closed.
-   *
-   * Strategy:
-   *  – Parse raw XML text looking for <entry> blocks that lack a "Resolved:" line
-   *    (i.e. still open).
-   *  – If any open entries reference a critical/outage severity → outage.
-   *  – If open entries exist otherwise → degraded.
-   *  – No open entries → operational.
-   */
-  private parseXaiRss(data: unknown): { status: StatusLabel; description: string } {
-    const xml = typeof data === 'string' ? data : '';
-
-    if (!xml) {
-      return { status: 'error', description: 'Empty or non-text response from xAI feed.' };
-    }
-
-    // Split into individual <entry> or <item> blocks
-    const entryPattern = /<(?:entry|item)[\s\S]*?<\/(?:entry|item)>/gi;
-    const entries = xml.match(entryPattern) ?? [];
-
-    if (entries.length === 0) {
-      // Feed is reachable but has no incidents at all, treat as operational
-      return { status: 'operational', description: 'All xAI services operational.' };
-    }
-
-    const stripTags = (s: string) => s.replace(/<[^>]+>/g, '').trim();
-
-    const openIncidents: Array<{ title: string; severity: string }> = [];
-
-    for (const entry of entries) {
-      // Check for a resolved timestamp anywhere inside the block
-      const isResolved = /\bResolved\b/i.test(entry);
-      if (isResolved) continue;
-
-      // Extract title
-      const titleMatch = entry.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-      const title = titleMatch ? stripTags(titleMatch[1]) : 'Unknown incident';
-
-      // Extract severity from the description/summary block
-      const severityMatch = entry.match(/Severity:\s*(\w+)/i);
-      const severity = severityMatch ? severityMatch[1].toLowerCase() : 'unknown';
-
-      openIncidents.push({ title, severity });
-    }
-
-    if (openIncidents.length === 0) {
-      return { status: 'operational', description: 'All xAI services operational.' };
-    }
-
-    const criticalSeverities = ['critical', 'outage', 'major', 'high'];
-    const hasCritical = openIncidents.some((i) =>
-      criticalSeverities.includes(i.severity),
-    );
-
-    const summary = openIncidents.map((i) => i.title).join(' | ');
-
-    return {
-      status: hasCritical ? 'outage' : 'degraded',
-      description: summary,
-    };
-  }
-
-  // ─── Utilities ────────────────────────────────────────────────────────────────
-
-  /** True for errors where the remote host was simply unreachable or timed out. */
-  private isNetworkOrTimeoutError(err: unknown): boolean {
-    if (!(err instanceof Error)) return false;
-
-    const msg = err.message.toLowerCase();
-    const keywords = [
-      'timeout',
-      'econnrefused',
-      'enotfound',
-      'econnreset',
-      'socket hang up',
-      'network error',
-      'etimedout',
-    ];
-
-    return keywords.some((kw) => msg.includes(kw));
+    return result;
   }
 }

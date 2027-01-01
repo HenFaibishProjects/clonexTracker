@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { google } from 'googleapis';
+import * as googleSheets from 'googleapis/build/src/apis/sheets';
 
 @Injectable()
 export class GoogleSheetsService {
@@ -41,7 +41,7 @@ export class GoogleSheetsService {
     const privateKey = privateKeyRaw.replace(/\\n/g, '\n');
 
     try {
-      const auth = new google.auth.GoogleAuth({
+      const auth = new googleSheets.auth.GoogleAuth({
         credentials: {
           client_email: clientEmail,
           private_key: privateKey,
@@ -49,7 +49,7 @@ export class GoogleSheetsService {
         scopes: ['https://www.googleapis.com/auth/spreadsheets.readonly'],
       });
 
-      const sheets = google.sheets({ version: 'v4', auth });
+      const sheets = googleSheets.sheets({ version: 'v4', auth });
 
       // Get the first sheet's name
       const spreadsheet = await sheets.spreadsheets.get({ spreadsheetId });

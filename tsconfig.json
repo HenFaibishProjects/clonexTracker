@@ -11,6 +11,7 @@
     "target": "es2017",
     "sourceMap": true,
     "outDir": "./dist",
+    "skipLibCheck": true,
     "strict": true
   },
   "exclude": ["node_modules", "dist", "mcp-test.ts", "query.js", "test-sheets.ts", "test-importer.ts", "test-cron.ts"]

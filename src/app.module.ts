@@ -26,6 +26,7 @@ import { NewsModule } from './news/news.module';
 import { McpModule } from './mcp/mcp.module';
 import { NewsImportModule } from './news-import/news-import.module';
 import { MarketDataModule } from './market-data/market-data.module';
+import { AiDevRadarModule } from './ai-dev-radar/ai-dev-radar.module';
 
 @Module({
     imports: [
@@ -34,6 +35,7 @@ import { MarketDataModule } from './market-data/market-data.module';
         MarketDataModule,
         ScheduleModule.forRoot(),
         AiStatusModule,
+        AiDevRadarModule,
         AuthModule,
         TypeOrmModule.forRoot({
             type: 'postgres',

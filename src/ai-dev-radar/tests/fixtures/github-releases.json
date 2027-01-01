@@ -1,0 +1,164 @@
+{
+ "claude-code": [
+  {
+   "tag_name": "v2.1.358",
+   "name": "v2.1.358",
+   "body": "Shortened release notes.",
+   "draft": false,
+   "prerelease": false,
+   "created_at": "2026-12-24T03:54:22Z",
+   "published_at": "2026-12-24T03:55:01Z",
+   "html_url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.358"
+  }
+ ],
+ "openai-codex": [
+  {
+   "tag_name": "rust-v0.181.0-alpha.34",
+   "name": "0.181.0-alpha.34",
+   "body": "Shortened release notes.",
+   "draft": false,
+   "prerelease": true,
+   "created_at": "2026-12-28T16:25:53Z",
+   "published_at": "2026-12-28T17:39:14Z",
+   "html_url": "https://github.com/openai/codex/releases/tag/rust-v0.181.0-alpha.34"
+  },
+  {
+   "tag_name": "rust-v0.180.0",
+   "name": "0.180.0",
+   "body": "Shortened release notes.",
+   "draft": false,
+   "prerelease": false,
+   "created_at": "2026-12-23T00:05:39Z",
+   "published_at": "2026-12-23T01:47:07Z",
+   "html_url": "https://github.com/openai/codex/releases/tag/rust-v0.180.0"
+  },
+  {
+   "tag_name": "rust-v0.180.0-alpha.5.1",
+   "name": "0.180.0-alpha.5.1",
+   "body": "Shortened release notes.",
+   "draft": false,
+   "prerelease": true,
+   "created_at": "2026-12-22T18:30:37Z",
+   "published_at": "2026-12-22T21:21:01Z",
+   "html_url": "https://github.com/openai/codex/releases/tag/rust-v0.180.0-alpha.5.1"
+  }
+ ],
+ "github-copilot": [
+  {
+   "tag_name": "v1.0.130-9",
+   "name": "1.0.130-9",
+   "body": "Shortened release notes.",
+   "draft": false,
+   "prerelease": true,
+   "created_at": "2026-12-18T16:21:22Z",
+   "published_at": "2026-12-25T01:33:26Z",
+   "html_url": "https://github.com/github/copilot-cli/releases/tag/v1.0.130-9"
+  },
+  {
+   "tag_name": "v1.0.129",
+   "name": "1.0.129",
+   "body": "Shortened release notes.",
+   "draft": false,
+   "prerelease": false,
+   "created_at": "2026-12-16T13:07:12Z",
+   "published_at": "2026-12-18T16:21:21Z",
+   "html_url": "https://github.com/github/copilot-cli/releases/tag/v1.0.129"
+  }
+ ],
+ "google-antigravity": [
+  {
+   "tag_name": "1.6.7",
+   "name": "1.6.7",
+   "body": "Shortened release notes.",
+   "draft": false,
+   "prerelease": false,
+   "created_at": "2026-12-31T03:16:14Z",
+   "published_at": "2026-12-31T03:16:12Z",
+   "html_url": "https://github.com/google-antigravity/antigravity-cli/releases/tag/1.6.7"
+  }
+ ],
+ "gemini-cli": [
+  {
+   "tag_name": "v0.76.0-nightly.20270101.g4b0312ccb",
+   "name": "Release v0.76.0-nightly.20270101.g4b0312ccb",
+   "body": "Shortened release notes.",
+   "draft": false,
+   "prerelease": true,
+   "created_at": "2027-01-01T01:33:15Z",
+   "published_at": "2027-01-01T01:59:53Z",
+   "html_url": "https://github.com/google-gemini/gemini-cli/releases/tag/v0.76.0-nightly.20270101.g4b0312ccb"
+  },
+  {
+   "tag_name": "v0.75.0-preview.1",
+   "name": "Release v0.75.0-preview.1",
+   "body": "Shortened release notes.",
+   "draft": false,
+   "prerelease": true,
+   "created_at": "2026-12-17T20:46:06Z",
+   "published_at": "2026-12-17T20:53:56Z",
+   "html_url": "https://github.com/google-gemini/gemini-cli/releases/tag/v0.75.0-preview.1"
+  },
+  {
+   "tag_name": "v0.74.1",
+   "name": "Release v0.74.1",
+   "body": "Shortened release notes.",
+   "draft": false,
+   "prerelease": false,
+   "created_at": "2026-12-17T20:42:00Z",
+   "published_at": "2026-12-17T20:49:21Z",
+   "html_url": "https://github.com/google-gemini/gemini-cli/releases/tag/v0.74.1"
+  }
+ ],
+ "cline": [
+  {
+   "tag_name": "v4.1.30",
+   "name": "v4.1.30",
+   "body": "Shortened release notes.",
+   "draft": false,
+   "prerelease": false,
+   "created_at": "2026-12-16T19:26:01Z",
+   "published_at": "2026-12-16T20:55:44Z",
+   "html_url": "https://github.com/cline/cline/releases/tag/v4.1.30"
+  },
+  {
+   "tag_name": "sdk/sdk/v0.2.3",
+   "name": "SDK v0.2.3",
+   "body": "Shortened release notes.",
+   "draft": false,
+   "prerelease": false,
+   "created_at": "2026-12-16T16:21:24Z",
+   "published_at": "2026-12-16T16:21:39Z",
+   "html_url": "https://github.com/cline/cline/releases/tag/sdk/sdk/v0.2.3"
+  },
+  {
+   "tag_name": "desktop-v0.0.52",
+   "name": "Desktop v0.0.52",
+   "body": "Shortened release notes.",
+   "draft": false,
+   "prerelease": false,
+   "created_at": "2026-12-16T16:48:00Z",
+   "published_at": "2026-12-16T17:10:15Z",
+   "html_url": "https://github.com/cline/cline/releases/tag/desktop-v0.0.52"
+  },
+  {
+   "tag_name": "cli-v3.0.77",
+   "name": "CLI v3.0.77",
+   "body": "Shortened release notes.",
+   "draft": false,
+   "prerelease": false,
+   "created_at": "2026-12-16T16:25:38Z",
+   "published_at": "2026-12-16T16:42:05Z",
+   "html_url": "https://github.com/cline/cline/releases/tag/cli-v3.0.77"
+  },
+  {
+   "tag_name": "desktop-v0.0.23-beta.1",
+   "name": "Desktop v0.0.23-beta.1",
+   "body": "Shortened release notes.",
+   "draft": false,
+   "prerelease": true,
+   "created_at": "2026-09-03T01:24:06Z",
+   "published_at": "2026-09-03T01:46:33Z",
+   "html_url": "https://github.com/cline/cline/releases/tag/desktop-v0.0.23-beta.1"
+  }
+ ]
+}

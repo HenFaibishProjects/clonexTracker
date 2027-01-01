@@ -3,11 +3,22 @@ export interface GithubReleasesSource {
   readonly repository: string;
   readonly stableTagPattern: RegExp;
   readonly prereleaseTagPattern: RegExp | null;
+  readonly unrelatedTagPattern: RegExp | null;
+  readonly pageSize: number;
+}
+
+export interface GithubIssueRules {
+  readonly bugLabels: readonly string[];
+  readonly bugTypes: readonly string[];
+  readonly bugTemplateHeading: string | null;
+  readonly regressionLabels: readonly string[];
+  readonly duplicateLabels: readonly string[];
 }
 
 export interface GithubIssuesSource {
   readonly type: 'github_issues';
   readonly repository: string;
+  readonly rules: GithubIssueRules;
 }
 
 export interface NpmTagsSource {
@@ -19,6 +30,7 @@ export interface NpmTagsSource {
 export interface RssChangelogSource {
   readonly type: 'rss_changelog';
   readonly url: string;
+  readonly allowedHosts: readonly string[];
   readonly category: string | null;
 }
 
@@ -55,6 +67,17 @@ export interface ParsedReleaseTag {
   readonly isPrerelease: boolean;
 }
 
+const DEFAULT_RELEASE_PAGE_SIZE = 50;
+const LARGE_RELEASE_PAGE_SIZE = 20;
+
+const NO_ISSUE_RULES: GithubIssueRules = {
+  bugLabels: [],
+  bugTypes: [],
+  bugTemplateHeading: null,
+  regressionLabels: [],
+  duplicateLabels: [],
+};
+
 export const RADAR_TOOLS: readonly RadarTool[] = [
   {
     id: 'claude-code',
@@ -67,8 +90,14 @@ export const RADAR_TOOLS: readonly RadarTool[] = [
         repository: 'anthropics/claude-code',
         stableTagPattern: /^v(\d+\.\d+\.\d+)$/,
         prereleaseTagPattern: null,
+        unrelatedTagPattern: null,
+        pageSize: DEFAULT_RELEASE_PAGE_SIZE,
       },
-      { type: 'github_issues', repository: 'anthropics/claude-code' },
+      {
+        type: 'github_issues',
+        repository: 'anthropics/claude-code',
+        rules: { ...NO_ISSUE_RULES, bugLabels: ['bug'], regressionLabels: ['regression'], duplicateLabels: ['duplicate'] },
+      },
       { type: 'npm_tags', packageName: '@anthropic-ai/claude-code', channels: ['stable', 'latest', 'next'] },
       { type: 'service_status', url: 'https://status.claude.com/api/v2/summary.json', components: ['Claude Code'] },
     ],
@@ -84,8 +113,14 @@ export const RADAR_TOOLS: readonly RadarTool[] = [
         repository: 'openai/codex',
         stableTagPattern: /^rust-v(\d+\.\d+\.\d+)$/,
         prereleaseTagPattern: /^rust-v(\d+\.\d+\.\d+-alpha\.\d+(?:\.\d+)*)$/,
+        unrelatedTagPattern: null,
+        pageSize: LARGE_RELEASE_PAGE_SIZE,
       },
-      { type: 'github_issues', repository: 'openai/codex' },
+      {
+        type: 'github_issues',
+        repository: 'openai/codex',
+        rules: { ...NO_ISSUE_RULES, bugLabels: ['bug'] },
+      },
       { type: 'npm_tags', packageName: '@openai/codex', channels: ['latest', 'alpha'] },
       {
         type: 'service_status',
@@ -105,10 +140,21 @@ export const RADAR_TOOLS: readonly RadarTool[] = [
         repository: 'github/copilot-cli',
         stableTagPattern: /^v(\d+\.\d+\.\d+)$/,
         prereleaseTagPattern: /^v(\d+\.\d+\.\d+-\d+)$/,
+        unrelatedTagPattern: null,
+        pageSize: DEFAULT_RELEASE_PAGE_SIZE,
       },
-      { type: 'github_issues', repository: 'github/copilot-cli' },
+      {
+        type: 'github_issues',
+        repository: 'github/copilot-cli',
+        rules: { ...NO_ISSUE_RULES, bugTypes: ['Bug'] },
+      },
       { type: 'npm_tags', packageName: '@github/copilot', channels: ['latest', 'prerelease'] },
-      { type: 'rss_changelog', url: 'https://github.blog/changelog/label/copilot/feed/', category: 'Copilot' },
+      {
+        type: 'rss_changelog',
+        url: 'https://github.blog/changelog/label/copilot/feed/',
+        allowedHosts: ['github.blog', 'blog.github.com'],
+        category: 'Copilot',
+      },
       {
         type: 'service_status',
         url: 'https://www.githubstatus.com/api/v2/summary.json',
@@ -122,7 +168,12 @@ export const RADAR_TOOLS: readonly RadarTool[] = [
     isEnabled: true,
     notice: 'Issue reports are not available from a permitted public source. This does not indicate stability.',
     sources: [
-      { type: 'rss_changelog', url: 'https://cursor.com/changelog/rss.xml', category: null },
+      {
+        type: 'rss_changelog',
+        url: 'https://cursor.com/changelog/rss.xml',
+        allowedHosts: ['cursor.com'],
+        category: null,
+      },
       {
         type: 'service_status',
         url: 'https://status.x.ai/api/compat/summary.json',
@@ -141,8 +192,14 @@ export const RADAR_TOOLS: readonly RadarTool[] = [
         repository: 'google-antigravity/antigravity-cli',
         stableTagPattern: /^(\d+\.\d+\.\d+)$/,
         prereleaseTagPattern: null,
+        unrelatedTagPattern: null,
+        pageSize: DEFAULT_RELEASE_PAGE_SIZE,
       },
-      { type: 'github_issues', repository: 'google-antigravity/antigravity-cli' },
+      {
+        type: 'github_issues',
+        repository: 'google-antigravity/antigravity-cli',
+        rules: { ...NO_ISSUE_RULES, bugLabels: ['bug'], duplicateLabels: ['duplicate'] },
+      },
     ],
   },
   {
@@ -156,8 +213,14 @@ export const RADAR_TOOLS: readonly RadarTool[] = [
         repository: 'google-gemini/gemini-cli',
         stableTagPattern: /^v(\d+\.\d+\.\d+)$/,
         prereleaseTagPattern: /^v(\d+\.\d+\.\d+-(?:preview|nightly)\.[0-9A-Za-z.]+)$/,
+        unrelatedTagPattern: null,
+        pageSize: DEFAULT_RELEASE_PAGE_SIZE,
       },
-      { type: 'github_issues', repository: 'google-gemini/gemini-cli' },
+      {
+        type: 'github_issues',
+        repository: 'google-gemini/gemini-cli',
+        rules: { ...NO_ISSUE_RULES, bugLabels: ['kind/bug'], bugTypes: ['Bug'] },
+      },
       { type: 'npm_tags', packageName: '@google/gemini-cli', channels: ['latest', 'preview', 'nightly'] },
     ],
   },
@@ -172,8 +235,14 @@ export const RADAR_TOOLS: readonly RadarTool[] = [
         repository: 'cline/cline',
         stableTagPattern: /^v(\d+\.\d+\.\d+)$/,
         prereleaseTagPattern: null,
+        unrelatedTagPattern: /^(?:cli-v|desktop-v|sdk\/)/,
+        pageSize: DEFAULT_RELEASE_PAGE_SIZE,
       },
-      { type: 'github_issues', repository: 'cline/cline' },
+      {
+        type: 'github_issues',
+        repository: 'cline/cline',
+        rules: { ...NO_ISSUE_RULES, bugLabels: ['Bug'], bugTemplateHeading: 'What happened?' },
+      },
     ],
   },
 ];

@@ -144,16 +144,17 @@ test('stopping during a retry ends promptly', async () => {
 
 test('one failing or stuck collector cannot stop the others or the process', async () => {
   const completed = [];
-  const collector = (toolId, collect) => ({ toolId, job: 'releases', collect });
+  const collector = (toolId, collect) => ({ toolId, job: 'releases', sourceType: 'github_releases', collect });
+  const collectorLimits = { collectorMilliseconds: 50, abortGraceMilliseconds: 50, runMilliseconds: 5_000 };
   const logger = recordingLogger();
-  const results = await new RadarCollectorRunner(logger, 50).runAll([
+  const results = await new RadarCollectorRunner(logger, collectorLimits).runAll([
     collector('synchronous', () => { throw new Error(secret); }),
     collector('rejected', async () => { throw new Error(secret); }),
     collector('stuck', () => new Promise(() => {})),
     collector('rejected-after-timeout', signal => new Promise((resolve, reject) => {
       signal.addEventListener('abort', () => reject(new Error(secret)));
     })),
-    collector('healthy', async () => { completed.push('healthy'); }),
+    collector('healthy', async () => { completed.push('healthy'); return 'succeeded'; }),
   ]);
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(results.map(({ outcome }) => outcome), ['failed', 'failed', 'timed_out', 'timed_out', 'succeeded']);
@@ -171,7 +172,7 @@ test('Radar code has no dependency on other application modules', () => {
       assert.ok(parents <= depth, `${file} imports ${path}`);
     }
   }
-  for (const directory of ['collectors', 'configuration', 'database']) {
+  for (const directory of ['collect.ts', 'collectors', 'configuration', 'database', 'http', 'mappers', 'parsers', 'radar-', 'repositories']) {
     for (const file of files.filter(candidate => candidate.startsWith(directory))) {
       assert.doesNotMatch(readFileSync(join(root, file), 'utf8'), /@nestjs/, `${file} must run without NestJS`);
     }

@@ -12,6 +12,7 @@
     "start:prod": "node dist/main.js",
     "start:dev": "nest start --watch",
     "test:ai-status": "npm run build && node --test src/ai-status/tests/*.test.cjs",
+    "collect:ai-dev-radar": "node dist/ai-dev-radar/collect.js",
     "test:ai-dev-radar": "npm run build && node --test src/ai-dev-radar/tests/*.test.cjs"
   },
   "keywords": [],

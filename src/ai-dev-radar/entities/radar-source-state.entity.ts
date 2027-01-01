@@ -11,8 +11,14 @@ export class RadarSourceState {
   @Column({ name: 'cursor_at', type: 'timestamptz', nullable: true })
   cursorAt!: Date | null;
 
+  @Column({ name: 'next_page', type: 'integer', nullable: true })
+  nextPage!: number | null;
+
   @Column({ type: 'text', nullable: true })
   etag!: string | null;
+
+  @Column({ name: 'lease_owner', type: 'uuid', nullable: true })
+  leaseOwner!: string | null;
 
   @Column({ name: 'lease_until', type: 'timestamptz', nullable: true })
   leaseUntil!: Date | null;

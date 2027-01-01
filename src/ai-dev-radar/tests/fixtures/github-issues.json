@@ -1,0 +1,913 @@
+{
+ "claude-code": [
+  {
+   "number": 121990,
+   "title": "Shortened title 121990",
+   "html_url": "https://github.com/anthropics/claude-code/issues/121990",
+   "state": "open",
+   "state_reason": null,
+   "labels": [
+    {
+     "name": "enhancement"
+    },
+    {
+     "name": "platform:windows"
+    },
+    {
+     "name": "area:a11y"
+    },
+    {
+     "name": "platform:vscode"
+    }
+   ],
+   "type": null,
+   "body": "### Preflight Checklist\n### Problem Statement\n### Proposed Solution\n### Why this is not a duplicate\n### Alternative Solutions\n### Priority\n### Feature Category\n### Use Case Example\n### Additional Context",
+   "created_at": "2027-01-01T08:49:05Z",
+   "updated_at": "2027-01-01T08:49:51Z",
+   "closed_at": null
+  },
+  {
+   "number": 121989,
+   "title": "Shortened title 121989",
+   "html_url": "https://github.com/anthropics/claude-code/issues/121989",
+   "state": "open",
+   "state_reason": null,
+   "labels": [
+    {
+     "name": "bug"
+    },
+    {
+     "name": "platform:macos"
+    },
+    {
+     "name": "area:model"
+    },
+    {
+     "name": "platform:vscode"
+    }
+   ],
+   "type": null,
+   "body": "",
+   "created_at": "2027-01-01T08:43:09Z",
+   "updated_at": "2027-01-01T08:48:52Z",
+   "closed_at": null
+  },
+  {
+   "number": 99378,
+   "title": "Shortened title 99378",
+   "html_url": "https://github.com/anthropics/claude-code/issues/99378",
+   "state": "open",
+   "state_reason": null,
+   "labels": [
+    {
+     "name": "bug"
+    },
+    {
+     "name": "has repro"
+    },
+    {
+     "name": "platform:linux"
+    },
+    {
+     "name": "area:packaging"
+    },
+    {
+     "name": "area:ide"
+    },
+    {
+     "name": "platform:vscode"
+    },
+    {
+     "name": "regression"
+    }
+   ],
+   "type": null,
+   "body": "### Preflight Checklist\n### What's Wrong?\n### What Should Happen?\n### Error Messages/Logs\n### Steps to Reproduce\n### Claude Model\n### Is this a regression?\n### Last Working Version\n### Claude Code Version\n### Platform\n### Operating System\n### Terminal/Shell\n### Additional Information",
+   "created_at": "2026-10-04T05:30:07Z",
+   "updated_at": "2027-01-01T08:43:27Z",
+   "closed_at": null
+  },
+  {
+   "number": 117855,
+   "title": "Shortened title 117855",
+   "html_url": "https://github.com/anthropics/claude-code/issues/117855",
+   "state": "open",
+   "state_reason": null,
+   "labels": [
+    {
+     "name": "duplicate"
+    },
+    {
+     "name": "platform:macos"
+    },
+    {
+     "name": "area:permissions"
+    },
+    {
+     "name": "area:desktop"
+    }
+   ],
+   "type": null,
+   "body": "### Preflight Checklist\n### What's Wrong?\n### What Should Happen?\n### Error Messages/Logs\n### Steps to Reproduce\n### Claude Model\n### Is this a regression?\n### Last Working Version\n### Claude Code Version\n### Platform\n### Operating System\n### Terminal/Shell\n### Additional Information",
+   "created_at": "2026-12-16T12:21:39Z",
+   "updated_at": "2027-01-01T06:09:58Z",
+   "closed_at": null
+  },
+  {
+   "number": 11455,
+   "title": "Shortened title 11455",
+   "html_url": "https://github.com/anthropics/claude-code/issues/11455",
+   "state": "open",
+   "state_reason": "reopened",
+   "labels": [
+    {
+     "name": "enhancement"
+    },
+    {
+     "name": "has repro"
+    },
+    {
+     "name": "area:core"
+    }
+   ],
+   "type": null,
+   "body": "### Core Mechanism\n### File Format (Suggested)\n### Option A: Automatic (Recommended)\n### Option B: Manual (Opt-In)\n### Option C: Configuration Setting\n### For Individual Developers\n### For Teams\n### For Claude\n### 1. Complex Infrastructure Setup\n### 2. Multi-Step Workflows\n### 3. Team Collaboration\n### 4. Long-Running Projects\n### SessionEnd Prompt (if not automated)\n### SessionStart Message (if handoff found)\n### CLI Commands (optional)\n### Priority 1: Test Jira MCP Integration\n### Priority 2: Create MeritWorks Projects\n### Priority 3: Create First Ticket",
+   "created_at": "2025-11-12T02:00:56Z",
+   "updated_at": "2027-01-01T05:39:50Z",
+   "closed_at": null
+  },
+  {
+   "number": 102643,
+   "title": "Shortened title 102643",
+   "html_url": "https://github.com/anthropics/claude-code/issues/102643",
+   "state": "closed",
+   "state_reason": "not_planned",
+   "labels": [
+    {
+     "name": "bug"
+    },
+    {
+     "name": "platform:linux"
+    },
+    {
+     "name": "area:ui"
+    },
+    {
+     "name": "area:desktop"
+    }
+   ],
+   "type": null,
+   "body": "### Preflight Checklist\n### What's Wrong?\n### What Should Happen?\n### Error Messages/Logs\n### Steps to Reproduce\n### Claude Model\n### Is this a regression?\n### Last Working Version\n### Claude Code Version\n### Platform\n### Operating System\n### Terminal/Shell\n### Additional Information",
+   "created_at": "2026-10-16T04:41:47Z",
+   "updated_at": "2027-01-01T05:01:56Z",
+   "closed_at": "2026-11-30T22:17:22Z"
+  }
+ ],
+ "openai-codex": [
+  {
+   "number": 69145,
+   "title": "Shortened title 69145",
+   "html_url": "https://github.com/openai/codex/issues/69145",
+   "state": "open",
+   "state_reason": null,
+   "labels": [
+    {
+     "name": "bug"
+    },
+    {
+     "name": "windows-os"
+    },
+    {
+     "name": "CLI"
+    },
+    {
+     "name": "skills"
+    },
+    {
+     "name": "connectivity"
+    },
+    {
+     "name": "app-server"
+    }
+   ],
+   "type": null,
+   "body": "### What issue are you seeing?\n### Environment\n### What steps can reproduce the bug?\n### What is the expected behavior?\n### Measurements and isolation\n### Related code and prior work",
+   "created_at": "2026-12-18T13:39:06Z",
+   "updated_at": "2027-01-01T08:52:45Z",
+   "closed_at": null
+  },
+  {
+   "number": 72036,
+   "title": "Shortened title 72036",
+   "html_url": "https://github.com/openai/codex/issues/72036",
+   "state": "closed",
+   "state_reason": "not_planned",
+   "labels": [
+    {
+     "name": "bug"
+    },
+    {
+     "name": "windows-os"
+    },
+    {
+     "name": "app"
+    },
+    {
+     "name": "performance"
+    }
+   ],
+   "type": null,
+   "body": "",
+   "created_at": "2027-01-01T08:29:31Z",
+   "updated_at": "2027-01-01T08:33:54Z",
+   "closed_at": "2027-01-01T08:33:54Z"
+  },
+  {
+   "number": 43650,
+   "title": "Shortened title 43650",
+   "html_url": "https://github.com/openai/codex/issues/43650",
+   "state": "open",
+   "state_reason": null,
+   "labels": [
+    {
+     "name": "documentation"
+    },
+    {
+     "name": "rate-limits"
+    },
+    {
+     "name": "app"
+    },
+    {
+     "name": "app-server"
+    }
+   ],
+   "type": null,
+   "body": "### Summary\n### Reproduction / observed data\n### Local accounting validation\n### Relevant Codex accounting paths\n### Questions\n### Expected outcome\n### Relevant source references",
+   "created_at": "2026-09-08T02:24:45Z",
+   "updated_at": "2027-01-01T08:30:47Z",
+   "closed_at": null
+  },
+  {
+   "number": 68046,
+   "title": "Shortened title 68046",
+   "html_url": "https://github.com/openai/codex/issues/68046",
+   "state": "open",
+   "state_reason": null,
+   "labels": [
+    {
+     "name": "enhancement"
+    },
+    {
+     "name": "rate-limits"
+    },
+    {
+     "name": "app"
+    }
+   ],
+   "type": null,
+   "body": "### What variant of Codex are you using?\n### What feature would you like to see?\n### Additional information",
+   "created_at": "2026-12-14T23:13:26Z",
+   "updated_at": "2027-01-01T08:15:25Z",
+   "closed_at": null
+  },
+  {
+   "number": 22696,
+   "title": "Shortened title 22696",
+   "html_url": "https://github.com/openai/codex/issues/22696",
+   "state": "closed",
+   "state_reason": "completed",
+   "labels": [
+    {
+     "name": "bug"
+    },
+    {
+     "name": "app"
+    },
+    {
+     "name": "remote"
+    }
+   ],
+   "type": null,
+   "body": "### What version of the Codex App are you using (From “About Codex” dialog)?\n### What subscription do you have?\n### What platform is your computer?\n### What issue are you seeing?\n### What steps can reproduce the bug?\n### What is the expected behavior?\n### Additional information",
+   "created_at": "2026-05-14T21:11:54Z",
+   "updated_at": "2027-01-01T06:59:40Z",
+   "closed_at": "2026-05-16T23:40:28Z"
+  },
+  {
+   "number": 14578,
+   "title": "Shortened title 14578",
+   "html_url": "https://github.com/openai/codex/issues/14578",
+   "state": "open",
+   "state_reason": "reopened",
+   "labels": [
+    {
+     "name": "bug"
+    },
+    {
+     "name": "app"
+    }
+   ],
+   "type": null,
+   "body": "### What version of the Codex App are you using (From “About Codex” dialog)?\n### What subscription do you have?\n### What platform is your computer?\n### What issue are you seeing?\n### Describe the bug\n### Steps to reproduce\n### Expected behavior\n### Actual behavior\n### Screenshots\n### Environment\n### What steps can reproduce the bug?\n### What is the expected behavior?\n### Additional information",
+   "created_at": "2026-03-13T10:26:57Z",
+   "updated_at": "2027-01-01T06:58:11Z",
+   "closed_at": null
+  }
+ ],
+ "github-copilot": [
+  {
+   "number": 5800,
+   "title": "Shortened title 5800",
+   "html_url": "https://github.com/github/copilot-cli/issues/5800",
+   "state": "open",
+   "state_reason": null,
+   "labels": [
+    {
+     "name": "area:agents"
+    },
+    {
+     "name": "area:models"
+    }
+   ],
+   "type": {
+    "name": "Bug"
+   },
+   "body": "",
+   "created_at": "2026-12-18T01:00:00Z",
+   "updated_at": "2027-01-01T06:37:18Z",
+   "closed_at": null
+  },
+  {
+   "number": 3473,
+   "title": "Shortened title 3473",
+   "html_url": "https://github.com/github/copilot-cli/pull/3473",
+   "state": "open",
+   "state_reason": null,
+   "labels": [],
+   "type": null,
+   "body": "",
+   "created_at": "2026-05-22T21:09:13Z",
+   "updated_at": "2027-01-01T00:02:20Z",
+   "closed_at": null,
+   "pull_request": {
+    "url": "https://api.github.com/repos/github/copilot-cli/pulls/3473"
+   }
+  },
+  {
+   "number": 4522,
+   "title": "Shortened title 4522",
+   "html_url": "https://github.com/github/copilot-cli/issues/4522",
+   "state": "closed",
+   "state_reason": "completed",
+   "labels": [
+    {
+     "name": "area:permissions"
+    },
+    {
+     "name": "area:enterprise"
+    },
+    {
+     "name": "area:platform-windows"
+    }
+   ],
+   "type": {
+    "name": "Bug"
+   },
+   "body": "### Environment\n### Reproduction command\n### Sanitized startup sequence\n### 1.0.80-1 control\n### Impact and recovery evidence\n### Related but not duplicates",
+   "created_at": "2026-08-18T21:16:21Z",
+   "updated_at": "2026-12-31T17:33:22Z",
+   "closed_at": "2026-09-24T10:11:49Z"
+  },
+  {
+   "number": 4407,
+   "title": "Shortened title 4407",
+   "html_url": "https://github.com/github/copilot-cli/issues/4407",
+   "state": "open",
+   "state_reason": null,
+   "labels": [
+    {
+     "name": "area:theming-accessibility"
+    }
+   ],
+   "type": {
+    "name": "Feature"
+   },
+   "body": "",
+   "created_at": "2026-08-08T10:10:04Z",
+   "updated_at": "2026-12-31T06:44:13Z",
+   "closed_at": null
+  },
+  {
+   "number": 5883,
+   "title": "Shortened title 5883",
+   "html_url": "https://github.com/github/copilot-cli/issues/5883",
+   "state": "closed",
+   "state_reason": "completed",
+   "labels": [
+    {
+     "name": "triage"
+    },
+    {
+     "name": "invalid"
+    }
+   ],
+   "type": null,
+   "body": "",
+   "created_at": "2026-12-30T14:24:02Z",
+   "updated_at": "2026-12-30T14:24:15Z",
+   "closed_at": "2026-12-30T14:24:13Z"
+  },
+  {
+   "number": 5722,
+   "title": "Shortened title 5722",
+   "html_url": "https://github.com/github/copilot-cli/issues/5722",
+   "state": "closed",
+   "state_reason": "not_planned",
+   "labels": [
+    {
+     "name": "area:models"
+    }
+   ],
+   "type": {
+    "name": "Bug"
+   },
+   "body": "### Describe the bug\n### Affected version\n### Steps to reproduce the behavior\n### Expected behavior\n### Additional context",
+   "created_at": "2026-12-10T06:00:27Z",
+   "updated_at": "2026-12-29T09:51:13Z",
+   "closed_at": "2026-12-29T09:51:13Z"
+  }
+ ],
+ "google-antigravity": [
+  {
+   "number": 3008,
+   "title": "Shortened title 3008",
+   "html_url": "https://github.com/google-antigravity/antigravity-cli/issues/3008",
+   "state": "open",
+   "state_reason": null,
+   "labels": [
+    {
+     "name": "others"
+    },
+    {
+     "name": "stat:awaiting response"
+    }
+   ],
+   "type": null,
+   "body": "",
+   "created_at": "2027-01-01T02:12:45Z",
+   "updated_at": "2027-01-01T08:10:16Z",
+   "closed_at": null
+  },
+  {
+   "number": 2998,
+   "title": "Shortened title 2998",
+   "html_url": "https://github.com/google-antigravity/antigravity-cli/issues/2998",
+   "state": "open",
+   "state_reason": null,
+   "labels": [
+    {
+     "name": "feature request"
+    },
+    {
+     "name": "subtype:windows"
+    },
+    {
+     "name": "comp:agent capabilities"
+    },
+    {
+     "name": "remote-control"
+    }
+   ],
+   "type": null,
+   "body": "",
+   "created_at": "2026-12-31T10:11:28Z",
+   "updated_at": "2027-01-01T08:05:33Z",
+   "closed_at": null
+  },
+  {
+   "number": 3012,
+   "title": "Shortened title 3012",
+   "html_url": "https://github.com/google-antigravity/antigravity-cli/issues/3012",
+   "state": "open",
+   "state_reason": null,
+   "labels": [
+    {
+     "name": "bug"
+    }
+   ],
+   "type": null,
+   "body": "### Antigravity CLI Version\n### Environment Context\n### Steps to Reproduce\n### Summary\n### Expected Behavior\n### Actual Behavior / Error Screenshots\n### Logs & Configurations",
+   "created_at": "2027-01-01T06:45:05Z",
+   "updated_at": "2027-01-01T06:46:53Z",
+   "closed_at": null
+  },
+  {
+   "number": 2884,
+   "title": "Shortened title 2884",
+   "html_url": "https://github.com/google-antigravity/antigravity-cli/issues/2884",
+   "state": "closed",
+   "state_reason": "completed",
+   "labels": [
+    {
+     "name": "bug"
+    },
+    {
+     "name": "subtype:windows"
+    },
+    {
+     "name": "comp:auth"
+    },
+    {
+     "name": "comp:customizations"
+    },
+    {
+     "name": "1.6.4"
+    }
+   ],
+   "type": null,
+   "body": "### Antigravity CLI Version\n### Environment Context\n### Steps to Reproduce\n### Expected Behavior\n### Actual Behavior / Error Screenshots\n### Logs & Configurations",
+   "created_at": "2026-12-27T07:42:04Z",
+   "updated_at": "2026-12-31T18:12:39Z",
+   "closed_at": "2026-12-30T20:45:24Z"
+  },
+  {
+   "number": 1645,
+   "title": "Shortened title 1645",
+   "html_url": "https://github.com/google-antigravity/antigravity-cli/issues/1645",
+   "state": "closed",
+   "state_reason": "completed",
+   "labels": [
+    {
+     "name": "feature request"
+    },
+    {
+     "name": "comp:auth"
+    },
+    {
+     "name": "comp:customizations"
+    }
+   ],
+   "type": null,
+   "body": "### Is your feature request related to a specific problem?\n### Describe the solution you'd like\n### Describe alternatives you've considered\n### Additional context",
+   "created_at": "2026-11-18T16:43:12Z",
+   "updated_at": "2026-12-31T14:55:24Z",
+   "closed_at": "2026-12-30T23:36:29Z"
+  },
+  {
+   "number": 1150,
+   "title": "Shortened title 1150",
+   "html_url": "https://github.com/google-antigravity/antigravity-cli/issues/1150",
+   "state": "open",
+   "state_reason": null,
+   "labels": [
+    {
+     "name": "enhancement"
+    },
+    {
+     "name": "feature request"
+    },
+    {
+     "name": "comp:agent capabilities"
+    }
+   ],
+   "type": null,
+   "body": "### 1. Is your feature request related to a specific problem?\n### 2. Describe the solution you'd like\n### 3. Describe alternatives you've considered\n### 4. Additional context",
+   "created_at": "2026-10-03T12:57:06Z",
+   "updated_at": "2026-12-31T13:10:54Z",
+   "closed_at": null
+  }
+ ],
+ "gemini-cli": [
+  {
+   "number": 24246,
+   "title": "Shortened title 24246",
+   "html_url": "https://github.com/google-gemini/gemini-cli/issues/24246",
+   "state": "open",
+   "state_reason": null,
+   "labels": [
+    {
+     "name": "priority/p2"
+    },
+    {
+     "name": "area/agent"
+    },
+    {
+     "name": "🔒 maintainer only"
+    },
+    {
+     "name": "workstream-rollup"
+    },
+    {
+     "name": "status/bot-triaged"
+    },
+    {
+     "name": "kind/bug"
+    },
+    {
+     "name": "status/need-information"
+    }
+   ],
+   "type": {
+    "name": "Bug"
+   },
+   "body": "### What happened?\n### What did you expect to happen?\n### Client information\n### Login information\n### Anything else we need to know?",
+   "created_at": "2026-03-30T18:36:54Z",
+   "updated_at": "2027-01-01T08:12:36Z",
+   "closed_at": null
+  },
+  {
+   "number": 22747,
+   "title": "Shortened title 22747",
+   "html_url": "https://github.com/google-gemini/gemini-cli/issues/22747",
+   "state": "open",
+   "state_reason": null,
+   "labels": [
+    {
+     "name": "priority/p3"
+    },
+    {
+     "name": "area/agent"
+    },
+    {
+     "name": "kind/customer-issue"
+    },
+    {
+     "name": "🔒 maintainer only"
+    },
+    {
+     "name": "workstream-rollup"
+    },
+    {
+     "name": "status/bot-triaged"
+    }
+   ],
+   "type": {
+    "name": "Task"
+   },
+   "body": "",
+   "created_at": "2026-03-16T23:29:30Z",
+   "updated_at": "2027-01-01T08:12:35Z",
+   "closed_at": null
+  },
+  {
+   "number": 22746,
+   "title": "Shortened title 22746",
+   "html_url": "https://github.com/google-gemini/gemini-cli/issues/22746",
+   "state": "open",
+   "state_reason": null,
+   "labels": [
+    {
+     "name": "priority/p3"
+    },
+    {
+     "name": "area/platform"
+    },
+    {
+     "name": "🔒 maintainer only"
+    },
+    {
+     "name": "workstream-rollup"
+    },
+    {
+     "name": "status/bot-triaged"
+    },
+    {
+     "name": "kind/enhancement"
+    },
+    {
+     "name": "status/need-information"
+    }
+   ],
+   "type": {
+    "name": "Task"
+   },
+   "body": "",
+   "created_at": "2026-03-16T23:21:35Z",
+   "updated_at": "2027-01-01T08:12:34Z",
+   "closed_at": null
+  },
+  {
+   "number": 22745,
+   "title": "Shortened title 22745",
+   "html_url": "https://github.com/google-gemini/gemini-cli/issues/22745",
+   "state": "open",
+   "state_reason": null,
+   "labels": [
+    {
+     "name": "priority/p2"
+    },
+    {
+     "name": "area/agent"
+    },
+    {
+     "name": "kind/customer-issue"
+    },
+    {
+     "name": "🔒 maintainer only"
+    },
+    {
+     "name": "workstream-rollup"
+    },
+    {
+     "name": "status/bot-triaged"
+    },
+    {
+     "name": "kind/feature"
+    }
+   ],
+   "type": {
+    "name": "Feature"
+   },
+   "body": "",
+   "created_at": "2026-03-16T23:16:28Z",
+   "updated_at": "2027-01-01T08:12:34Z",
+   "closed_at": null
+  },
+  {
+   "number": 22741,
+   "title": "Shortened title 22741",
+   "html_url": "https://github.com/google-gemini/gemini-cli/issues/22741",
+   "state": "open",
+   "state_reason": null,
+   "labels": [
+    {
+     "name": "priority/p3"
+    },
+    {
+     "name": "area/agent"
+    },
+    {
+     "name": "kind/customer-issue"
+    },
+    {
+     "name": "🔒 maintainer only"
+    },
+    {
+     "name": "workstream-rollup"
+    },
+    {
+     "name": "status/bot-triaged"
+    }
+   ],
+   "type": {
+    "name": "Feature"
+   },
+   "body": "### What would you like to be added?\n### Why is this needed?\n### Additional context",
+   "created_at": "2026-03-16T22:09:49Z",
+   "updated_at": "2027-01-01T08:12:34Z",
+   "closed_at": null
+  },
+  {
+   "number": 22672,
+   "title": "Shortened title 22672",
+   "html_url": "https://github.com/google-gemini/gemini-cli/issues/22672",
+   "state": "open",
+   "state_reason": null,
+   "labels": [
+    {
+     "name": "priority/p2"
+    },
+    {
+     "name": "area/agent"
+    },
+    {
+     "name": "kind/customer-issue"
+    },
+    {
+     "name": "🔒 maintainer only"
+    },
+    {
+     "name": "workstream-rollup"
+    },
+    {
+     "name": "status/bot-triaged"
+    }
+   ],
+   "type": {
+    "name": "Bug"
+   },
+   "body": "",
+   "created_at": "2026-03-16T16:04:35Z",
+   "updated_at": "2027-01-01T08:12:33Z",
+   "closed_at": null
+  }
+ ],
+ "cline": [
+  {
+   "number": 16256,
+   "title": "Shortened title 16256",
+   "html_url": "https://github.com/cline/cline/pull/16256",
+   "state": "open",
+   "state_reason": null,
+   "labels": [],
+   "type": null,
+   "body": "",
+   "created_at": "2026-12-28T09:09:28Z",
+   "updated_at": "2027-01-01T08:51:31Z",
+   "closed_at": null,
+   "pull_request": {
+    "url": "https://api.github.com/repos/cline/cline/pulls/16256"
+   }
+  },
+  {
+   "number": 10139,
+   "title": "Shortened title 10139",
+   "html_url": "https://github.com/cline/cline/issues/10139",
+   "state": "open",
+   "state_reason": null,
+   "labels": [
+    {
+     "name": "P2"
+    },
+    {
+     "name": "VS Code"
+    },
+    {
+     "name": "Bug"
+    }
+   ],
+   "type": null,
+   "body": "### Plugin Type\n### Cline Version\n### What happened?\n### Steps to reproduce\n### Provider/Model\n### System Information",
+   "created_at": "2026-04-04T18:53:49Z",
+   "updated_at": "2027-01-01T03:48:02Z",
+   "closed_at": null
+  },
+  {
+   "number": 13732,
+   "title": "Shortened title 13732",
+   "html_url": "https://github.com/cline/cline/issues/13732",
+   "state": "open",
+   "state_reason": null,
+   "labels": [
+    {
+     "name": "stale"
+    }
+   ],
+   "type": null,
+   "body": "",
+   "created_at": "2026-09-01T11:22:02Z",
+   "updated_at": "2027-01-01T01:31:02Z",
+   "closed_at": null
+  },
+  {
+   "number": 16304,
+   "title": "Shortened title 16304",
+   "html_url": "https://github.com/cline/cline/issues/16304",
+   "state": "closed",
+   "state_reason": "completed",
+   "labels": [],
+   "type": null,
+   "body": "",
+   "created_at": "2027-01-01T00:44:34Z",
+   "updated_at": "2027-01-01T00:44:44Z",
+   "closed_at": "2027-01-01T00:44:44Z"
+  },
+  {
+   "number": 14491,
+   "title": "Shortened title 14491",
+   "html_url": "https://github.com/cline/cline/issues/14491",
+   "state": "closed",
+   "state_reason": "completed",
+   "labels": [
+    {
+     "name": "QA"
+    },
+    {
+     "name": "Bug"
+    },
+    {
+     "name": "Desktop App"
+    }
+   ],
+   "type": null,
+   "body": "### Cline Surface\n### Cline Version\n### Beta version\n### What happened?\n### Steps to reproduce\n### Observed:\n### Expected:\n### Provider/Model\n### Diagnostics\n### System Information",
+   "created_at": "2026-09-24T20:38:40Z",
+   "updated_at": "2026-12-31T17:40:35Z",
+   "closed_at": "2026-12-31T17:40:35Z"
+  },
+  {
+   "number": 13774,
+   "title": "Shortened title 13774",
+   "html_url": "https://github.com/cline/cline/issues/13774",
+   "state": "open",
+   "state_reason": "reopened",
+   "labels": [
+    {
+     "name": "QA"
+    },
+    {
+     "name": "VS Code"
+    },
+    {
+     "name": "JetBrains"
+    }
+   ],
+   "type": null,
+   "body": "### Cline Surface\n### Cline Version\n### Beta version\n### What happened?\n### Steps to reproduce\n### Observe:\n### Expected:\n### Video link:\n### Provider/Model\n### Diagnostics\n### System Information",
+   "created_at": "2026-09-02T17:57:02Z",
+   "updated_at": "2026-12-31T16:10:35Z",
+   "closed_at": null
+  }
+ ]
+}

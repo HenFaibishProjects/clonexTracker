@@ -1,15 +1,15 @@
 # AI Dev Radar
 
-Isolated backend module for the LiDa AI Dev Radar. It is disabled by default. Phase 2A contains the configuration, provider registry, database layer and collector contract. It does not collect data, and it has no scheduled jobs.
+Isolated backend module for the LiDa AI Dev Radar. It is disabled by default. The backend only opens a read-only connection. A separate command collects data, runs the work that is due, and exits. Nothing in this repository schedules that command.
 
 ## Processes and credentials
 
 | Process | Database role | Secrets it needs |
 | --- | --- | --- |
 | Existing NestJS backend | `ai_dev_radar_reader` | `AI_RADAR_READER_DATABASE_URL` |
-| Collector, hosting to be decided | `ai_dev_radar_writer` | `AI_RADAR_WRITER_DATABASE_URL`, `AI_RADAR_GITHUB_TOKEN` (Phase 2B) |
+| Collector, hosting to be decided | `ai_dev_radar_writer` | `AI_RADAR_WRITER_DATABASE_URL`, `AI_RADAR_GITHUB_TOKEN` |
 
-The backend needs neither the writer password nor the GitHub token. `collectors`, `configuration` and `database` do not depend on NestJS, so a standalone process can use them.
+The backend needs neither the writer password nor the GitHub token. The collector code does not depend on NestJS or on other application modules.
 
 ## Environment variables
 
@@ -19,6 +19,8 @@ The backend needs neither the writer password nor the GitHub token. `collectors`
 | `AI_RADAR_READER_DATABASE_URL` | | `postgresql://user:password@host:port/database`, without parameters |
 | `AI_RADAR_WRITER_DATABASE_URL` | | Same format, collector only |
 | `AI_RADAR_DATABASE_CA_CERTIFICATE` | | PEM certificate for a private certificate authority. `\n` is accepted |
+| `AI_RADAR_GITHUB_TOKEN` | | Collector only. Fine-grained token without permissions |
+| `AI_RADAR_GITHUB_ALLOW_UNAUTHENTICATED` | `false` | Local development only. `true` allows GitHub requests without a token |
 | `AI_RADAR_RELEASES_INTERVAL_MINUTES` | 30 | 5 to 10080 |
 | `AI_RADAR_NEW_ISSUES_INTERVAL_MINUTES` | 60 | 5 to 10080 |
 | `AI_RADAR_ISSUE_UPDATES_INTERVAL_MINUTES` | 60 | 5 to 10080 |
@@ -27,6 +29,43 @@ The backend needs neither the writer password nor the GitHub token. `collectors`
 | `AI_RADAR_RECONCILIATION_INTERVAL_MINUTES` | 1440 | 5 to 10080 |
 
 Remote connections always verify the server certificate and hostname. An invalid setting leaves Radar off, logs the variable name without its value, and does not affect the application.
+
+The issue request returns both new and changed issues, so it runs at the shorter of the two issue intervals.
+
+## Collector
+
+```sh
+npm run build
+npm run collect:ai-dev-radar
+npm run collect:ai-dev-radar -- --tool cursor --source rss_changelog --ignore-schedule
+```
+
+The command reads only its environment and does not load `.env`. `--tool` and `--source` select a single collector. `--ignore-schedule` runs it before it is due, but never ignores a lease or a waiting period.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | All due work finished, continues in the next run, or is waiting. Also used when Radar is disabled |
+| 1 | At least one source failed, the run was stopped, or the GitHub token is missing |
+| 2 | The collector could not start: settings, arguments or database |
+
+| `source_type` | Work |
+| --- | --- |
+| `service_status`, `npm_tags`, `rss_changelog` | Stores changes of status, channels and changelog entries |
+| `github_releases` | Releases since the last success, with a 2-day overlap |
+| `github_issues` | Issues updated since the stored cursor, oldest first, with a 3-minute overlap |
+| `github_releases_initial`, `github_issues_initial` | One first load of 90 days of releases and 30 days of issues |
+| `github_releases_reconcile`, `github_issues_reconcile` | Daily second reading of 30 days of releases and 2 days of issue updates |
+| `retention` | Deletes pre-releases after 90 days and issues 180 days after their last update |
+
+- **State:** each tool and source has one `source_state` row with its cursor, ETag, lease and failures. Data and cursor are saved in the same transaction, after the request. A collector that lost its lease cannot write.
+- **Issue order:** every page restarts from the last stored update time. An issue that changes during the run moves ahead of the reading position, so it is not missed.
+- **Failures:** temporary errors are retried twice. After that, the source waits 1 minute, doubling up to 60 minutes. Other sources continue.
+- **Rate limits:** waiting periods are stored under the tool id `_rate_limit`, apply to every source of that host, and survive a restart. First loads and reconciliation stop below 20% of the allowance.
+- **Limits:** 30 seconds and 16 MB per response, 2 minutes per source, and no new source after 7 minutes.
+- **Classification:** only the labels, types and template headings listed in the provider registry are used. Other issues are not stored, and a stored issue is deleted when it stops matching. Every issue has the evidence level `reported` until Phase 3.
+- **Not stored:** issue authors, bodies and comments.
+
+To add a tool that uses existing source types, add one entry to `configuration/provider-registry.ts` and recorded test data.
 
 ## Connection behavior
 
@@ -63,4 +102,4 @@ Set new, unique passwords with `\password ai_dev_radar_reader` and `\password ai
 
 ## Tests
 
-`npm run test:ai-dev-radar` builds the backend and runs the tests. Set `AI_RADAR_TEST_PG_PORT`, and `PGUSER` if needed, to include the PostgreSQL tests. Use a disposable local server only. They create and remove temporary databases and the three Radar roles, and stop if those roles already exist.
+`npm run test:ai-dev-radar` builds the backend and runs the tests. Set `AI_RADAR_TEST_PG_PORT`, and `PGUSER` if needed, to include the PostgreSQL tests. Use a disposable local server only. Tests use recorded responses and never contact providers. They create and remove temporary databases and the three Radar roles, and stop if those roles already exist.

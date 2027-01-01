@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { readRadarConfiguration } = require('../../../dist/ai-dev-radar/configuration/radar-configuration');
+const { readCollectorConfiguration } = require('../../../dist/ai-dev-radar/configuration/collector-configuration');
 const {
   RADAR_TOOLS, describeCoverage, findEnabledTools, parseReleaseTag,
 } = require('../../../dist/ai-dev-radar/configuration/provider-registry');
@@ -103,4 +104,19 @@ test('release tags separate stable, pre-release and unrelated products', () => {
   for (const tag of ['cli-v3.0.77', 'desktop-v0.0.52', 'sdk/sdk/v0.2.3', 'v4.1']) {
     assert.equal(parseReleaseTag(releaseSource('cline'), tag), null, tag);
   }
+});
+
+test('the collector needs writer access, and GitHub access must be chosen explicitly', () => {
+  const collector = values => readCollectorConfiguration({
+    AI_RADAR_ENABLED: 'true', AI_RADAR_WRITER_DATABASE_URL: url.replace('reader', 'writer'), ...values,
+  });
+  const token = 'github_pat_0123456789abcdef';
+  assert.deepEqual(readCollectorConfiguration({}), { status: 'disabled' });
+  assert.equal(readCollectorConfiguration(environment()).status, 'invalid');
+  assert.deepEqual(collector().github, { status: 'missing' });
+  assert.deepEqual(collector({ AI_RADAR_GITHUB_ALLOW_UNAUTHENTICATED: 'true' }).github, { status: 'unauthenticated' });
+  assert.deepEqual(collector({ AI_RADAR_GITHUB_TOKEN: token }).github, { status: 'token', token });
+  const invalid = collector({ AI_RADAR_GITHUB_TOKEN: `${token}\nX-Other: 1` });
+  assert.equal(invalid.status, 'invalid');
+  assert.ok(!invalid.problems.join().includes(token));
 });

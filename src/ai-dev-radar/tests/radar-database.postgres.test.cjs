@@ -1,25 +1,19 @@
 const assert = require('node:assert/strict');
 const { after, before, test } = require('node:test');
 const { randomUUID } = require('node:crypto');
-const { readFileSync } = require('node:fs');
-const { join } = require('node:path');
-const { DataSource, EntitySchema } = require('typeorm');
+const { EntitySchema } = require('typeorm');
 const { RadarDatabase } = require('../../../dist/ai-dev-radar/database/radar-database');
 const { RADAR_ENTITIES } = require('../../../dist/ai-dev-radar/entities');
+const { administrator, applyMigrations, connect, connectToServer, options, port, roles } = require('./support/postgres.cjs');
 
-const port = Number(process.env.AI_RADAR_TEST_PG_PORT);
-const options = { skip: !port && 'Set AI_RADAR_TEST_PG_PORT for a disposable local PostgreSQL server' };
-const administrator = process.env.PGUSER ?? 'postgres';
 const databaseName = `ai_dev_radar_test_${randomUUID().replaceAll('-', '')}`;
 const emptyDatabaseName = `${databaseName.slice(0, 50)}_empty`;
-const roles = ['ai_dev_radar_reader', 'ai_dev_radar_writer', 'ai_dev_radar_owner'];
 const connections = [];
 let server;
 let admin;
 
 async function open(username, database = databaseName, extra = {}) {
-  const connection = await new DataSource({ type: 'postgres', host: '127.0.0.1', port, username, password: 'test-only',
-    database, ...extra }).initialize();
+  const connection = await connect(username, database, extra);
   connections.push(connection);
   return connection;
 }
@@ -41,21 +35,17 @@ const readSchema = () => admin.query(`SELECT table_schema, table_name, column_na
 
 if (!options.skip) {
   before(async () => {
-    server = await open(administrator, 'postgres');
-    const existing = await server.query('SELECT 1 FROM pg_roles WHERE rolname = ANY($1)', [roles]);
-    assert.equal(existing.length, 0, 'Radar roles already exist. Use a disposable server.');
+    server = await connectToServer();
     await server.query(`CREATE DATABASE "${databaseName}"`);
     await server.query(`CREATE DATABASE "${emptyDatabaseName}"`);
     admin = await open(administrator);
     await admin.query('CREATE TABLE public.private_records (id integer, secret text)');
     await admin.query("INSERT INTO public.private_records VALUES (1, 'private')");
-    for (const file of ['001-roles-and-schema.sql', '002-tables.sql']) {
-      await admin.query(readFileSync(join(__dirname, '../migrations', file), 'utf8'));
-    }
+    await applyMigrations(admin);
   });
 
   after(async () => {
-    for (const connection of connections.filter(candidate => candidate !== server)) await connection.destroy();
+    for (const connection of connections) await connection.destroy();
     await server.query(`DROP DATABASE IF EXISTS "${databaseName}" WITH (FORCE)`);
     await server.query(`DROP DATABASE IF EXISTS "${emptyDatabaseName}" WITH (FORCE)`);
     for (const role of roles) await server.query(`DROP ROLE IF EXISTS ${role}`);

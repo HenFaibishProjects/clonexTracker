@@ -2,25 +2,13 @@ const assert = require('node:assert/strict');
 const { after, before, beforeEach, test } = require('node:test');
 const { spawn } = require('node:child_process');
 const { join } = require('node:path');
-const { createCollectionPlan } = require('../../../dist/ai-dev-radar/collectors/collection-plan');
-const { RadarCollectorRunner } = require('../../../dist/ai-dev-radar/collectors/radar-collector-runner');
-const { SourceJob } = require('../../../dist/ai-dev-radar/collectors/source-job');
 const { RADAR_TOOLS } = require('../../../dist/ai-dev-radar/configuration/provider-registry');
-const { readRadarIntervals } = require('../../../dist/ai-dev-radar/configuration/radar-intervals');
-const { SourceStateRepository } = require('../../../dist/ai-dev-radar/repositories/source-state.repository');
-const { createClient, readFixture, readJsonFixture, recordingLogger } = require('./support/fake-sources.cjs');
 const { connect, createRadarDatabase, options, port } = require('./support/postgres.cjs');
+const { issue, iso, release, World } = require('./support/world.cjs');
 
 const minute = 60_000;
 const day = 1_440 * minute;
 const start = Date.parse('2027-01-01T10:00:30Z');
-const intervals = readRadarIntervals({}, []);
-const tags = readJsonFixture('npm-tags.json');
-const statuses = readJsonFixture('service-status.json');
-const recordedReleases = readJsonFixture('github-releases.json');
-const recordedIssues = readJsonFixture('github-issues.json');
-const repositories = new Map(RADAR_TOOLS.flatMap(tool => tool.sources
-  .filter(({ type }) => type === 'github_releases').map(({ repository }) => [repository, tool.id])));
 let database;
 let writer;
 
@@ -30,7 +18,7 @@ if (!options.skip) {
     writer = await connect('ai_dev_radar_writer', database.name, { poolSize: 3 });
   });
   beforeEach(async () => {
-    for (const table of ['releases', 'issues', 'channel_changes', 'service_status_changes', 'source_state']) {
+    for (const table of ['releases', 'issues', 'channel_changes', 'service_status_changes', 'daily_signals', 'source_state']) {
       await writer.query(`DELETE FROM ai_dev_radar.${table}`);
     }
   });
@@ -38,75 +26,6 @@ if (!options.skip) {
     await writer.destroy();
     await database.close();
   });
-}
-
-const iso = time => new Date(time).toISOString().replace('.000Z', 'Z');
-const release = (toolPrefix, patch, createdAt) => ({
-  tag_name: `${toolPrefix}${patch}`, name: null, body: null, draft: false, prerelease: false,
-  created_at: iso(createdAt), published_at: iso(createdAt), html_url: `https://github.com/example/releases/${patch}`,
-});
-const issue = (number, createdAt, updatedAt = createdAt, changes = {}) => ({
-  number, title: `Issue ${number}`, html_url: `https://github.com/example/issues/${number}`, state: 'open', state_reason: null,
-  labels: [{ name: 'bug' }], body: null, created_at: iso(createdAt), updated_at: iso(updatedAt), closed_at: null, ...changes,
-});
-
-class World {
-  constructor() {
-    this.now = start;
-    this.releases = structuredClone(recordedReleases);
-    this.issues = structuredClone(recordedIssues);
-    this.tags = structuredClone(tags);
-    this.statuses = structuredClone(statuses);
-    this.overrides = [];
-    this.logger = recordingLogger();
-  }
-
-  respond = async request => {
-    for (const override of this.overrides) {
-      const response = await override(request);
-      if (response) return response;
-    }
-    const { url } = request;
-    const parameter = name => url.searchParams.get(name);
-    if (url.pathname === '/search/issues') {
-      const [, repository, from] = /^repo:(\S+) is:issue created:>=(\S+)$/.exec(parameter('q'));
-      const found = this.issues[repositories.get(repository)].filter(entry => !entry.pull_request && entry.created_at >= from)
-        .sort((first, second) => first.created_at.localeCompare(second.created_at));
-      return { body: { total_count: found.length, incomplete_results: false, items: found.slice(0, Number(parameter('per_page'))) } };
-    }
-    if (url.hostname === 'api.github.com') {
-      const [, , owner, name, kind] = url.pathname.split('/');
-      const toolId = repositories.get(`${owner}/${name}`);
-      const size = Number(parameter('per_page'));
-      const offset = (Number(parameter('page')) - 1) * size;
-      const entries = kind === 'releases'
-        ? [...this.releases[toolId]].sort((first, second) => second.created_at.localeCompare(first.created_at))
-        : this.issues[toolId].filter(entry => entry.updated_at >= parameter('since'))
-          .sort((first, second) => first.updated_at.localeCompare(second.updated_at));
-      const body = JSON.stringify(entries.slice(offset, offset + size));
-      const etag = `"${require('node:crypto').createHash('sha1').update(body).digest('hex')}"`;
-      return request.headers['If-None-Match'] === etag ? { status: 304 } : { body, headers: { etag } };
-    }
-    if (url.hostname === 'registry.npmjs.org') {
-      const tool = RADAR_TOOLS.find(({ sources }) => sources.some(({ packageName }) => packageName
-        && url.pathname === `/-/package/${packageName}/dist-tags`));
-      return { body: this.tags[tool.id] };
-    }
-    if (url.hostname === 'cursor.com') return { body: readFixture('cursor-changelog.xml') };
-    if (url.hostname === 'github.blog') return { body: readFixture('copilot-changelog.xml') };
-    const tool = RADAR_TOOLS.find(({ sources }) => sources.some(source => source.type === 'service_status' && source.url === url.href));
-    return { body: this.statuses[tool.id] };
-  };
-
-  async run(select = () => true, runOptions = {}) {
-    const states = new SourceStateRepository(writer);
-    const http = createClient({ respond: this.respond, store: states, logger: this.logger, now: () => this.now });
-    await http.client.gate.load();
-    const jobs = createCollectionPlan(RADAR_TOOLS, intervals, http.client).filter(select)
-      .map(definition => new SourceJob(definition, states, this.logger, { ignoresSchedule: false, now: () => this.now }));
-    const results = await new RadarCollectorRunner(this.logger, runOptions.limits).runAll(jobs, runOptions.shutdown);
-    return { results, requests: http.requests, outcomes: results.map(({ outcome }) => outcome) };
-  }
 }
 
 const only = (toolId, ...types) => definition => definition.toolId === toolId && types.includes(definition.sourceType);
@@ -121,13 +40,13 @@ const snapshot = async () => ({
 });
 
 test('every available source of all seven tools is stored, and repeated runs change nothing', options, async () => {
-  const world = new World();
+  const world = new World(writer, start);
   const first = await world.run();
   assert.deepEqual([...new Set(first.outcomes)], ['succeeded'], world.logger.messages.join('\n'));
   const stored = await snapshot();
   assert.deepEqual([...new Set(stored.releases.map(({ tool_id: id }) => id))].sort(), RADAR_TOOLS.map(({ id }) => id).sort());
   assert.equal(new Set(stored.channels.map(({ tool_id: id }) => id)).size, 4);
-  assert.equal(stored.statuses.length, 4);
+  assert.deepEqual(stored.statuses.map(({ tool_id: id }) => id), ['claude-code', 'github-copilot']);
   assert.ok(stored.issues.length > 0 && stored.issues.every(({ kind }) => kind !== 'other'));
   assert.ok(stored.releases.filter(({ version }) => /-/.test(version ?? '')).every(entry => entry.is_prerelease));
   assert.ok(stored.releases.filter(entry => entry.tool_id === 'cursor').every(({ version }) => version === null));
@@ -140,19 +59,20 @@ test('every available source of all seven tools is stored, and repeated runs cha
 });
 
 test('schedules, one-time loads and daily work run only when due', options, async () => {
-  const world = new World();
+  const world = new World(writer, start);
   await world.run();
   world.now += 10 * minute;
   const types = ({ results }) => [...new Set(results.filter(({ outcome }) => outcome === 'succeeded').map(({ sourceType }) => sourceType))];
   assert.deepEqual(types(await world.run()), ['service_status']);
   world.now += 50 * minute;
-  assert.deepEqual(types(await world.run()), ['service_status', 'github_releases', 'npm_tags', 'rss_changelog', 'github_issues']);
+  assert.deepEqual(types(await world.run()),
+    ['service_status', 'github_releases', 'npm_tags', 'rss_changelog', 'github_issues', 'version_signals']);
 });
 
 test('an interrupted first load resumes where it stopped', options, async () => {
-  const world = new World();
+  const world = new World(writer, start);
   world.issues['openai-codex'] = Array.from({ length: 250 }, (_, index) => issue(index + 1, start - 20 * day + index * minute));
-  await world.run(only('openai-codex', 'github_issues'));
+  await world.run(only('openai-codex', 'github_releases', 'github_releases_initial', 'github_issues'));
   let searches = 0;
   world.overrides = [({ url }) => url.pathname === '/search/issues' && ++searches === 2 ? { status: 404 } : null];
   const history = only('openai-codex', 'github_issues_initial');
@@ -172,7 +92,7 @@ test('an interrupted first load resumes where it stopped', options, async () => 
 });
 
 test('long release history continues across runs by page', options, async () => {
-  const world = new World();
+  const world = new World(writer, start);
   world.releases['openai-codex'] = Array.from({ length: 400 }, (_, index) => release('rust-v0.1.', index, start - index * 300 * minute));
   await world.run(only('openai-codex', 'github_releases'));
   const initial = only('openai-codex', 'github_releases_initial');
@@ -185,7 +105,7 @@ test('long release history continues across runs by page', options, async () => 
 });
 
 test('daily reconciliation finds a late release behind an unchanged first page', options, async () => {
-  const world = new World();
+  const world = new World(writer, start);
   world.releases['openai-codex'] = Array.from({ length: 60 }, (_, index) => release('rust-v0.1.', index, start - index * 360 * minute));
   await world.run(only('openai-codex', 'github_releases', 'github_releases_initial', 'github_releases_reconcile'));
   world.now += day;
@@ -196,7 +116,7 @@ test('daily reconciliation finds a late release behind an unchanged first page',
 });
 
 test('issue updates are incremental, and changes during a run are not missed', options, async () => {
-  const world = new World();
+  const world = new World(writer, start);
   const updates = only('cline', 'github_issues');
   const bug = (number, updatedAt) => issue(number, start - 100 * day, updatedAt, { labels: [{ name: 'Bug' }] });
   world.issues.cline = [];
@@ -224,7 +144,7 @@ test('issue updates are incremental, and changes during a run are not missed', o
 });
 
 test('more than one page of issues with the same update time is read completely', options, async () => {
-  const world = new World();
+  const world = new World(writer, start);
   const updates = only('openai-codex', 'github_issues');
   world.issues['openai-codex'] = [];
   await world.run(updates);
@@ -235,8 +155,8 @@ test('more than one page of issues with the same update time is read completely'
 });
 
 test('older data never replaces newer data, and reclassified issues are removed', options, async () => {
-  const world = new World();
-  const jobs = only('openai-codex', 'github_issues', 'github_issues_initial');
+  const world = new World(writer, start);
+  const jobs = only('openai-codex', 'github_releases', 'github_releases_initial', 'github_issues', 'github_issues_initial');
   const created = start - day;
   world.issues['openai-codex'] = [issue(1, created, start, { title: 'New title' }), issue(2, created, start)];
   const staleSearch = [issue(1, created, created, { title: 'Old title' }), issue(2, created, created, { labels: [] })];
@@ -252,7 +172,7 @@ test('older data never replaces newer data, and reclassified issues are removed'
 });
 
 test('two collectors cannot process the same source together', options, async () => {
-  const world = new World();
+  const world = new World(writer, start);
   const select = only('claude-code', 'service_status');
   let finishRequest;
   let requestStarted;
@@ -260,7 +180,7 @@ test('two collectors cannot process the same source together', options, async ()
   world.overrides = [() => new Promise(resolve => { finishRequest = () => resolve(null); requestStarted(); })];
   const first = world.run(select);
   await started;
-  const second = await new World().run(select);
+  const second = await new World(writer, start).run(select);
   assert.deepEqual([second.outcomes, second.requests.length], [['skipped'], 0]);
   finishRequest();
   assert.deepEqual((await first).outcomes, ['succeeded']);
@@ -268,7 +188,7 @@ test('two collectors cannot process the same source together', options, async ()
 });
 
 test('a collector that lost its lease cannot write', options, async () => {
-  const world = new World();
+  const world = new World(writer, start);
   world.overrides = [async () => {
     await writer.query('UPDATE ai_dev_radar.source_state SET lease_owner = gen_random_uuid()');
     return null;
@@ -279,18 +199,18 @@ test('a collector that lost its lease cannot write', options, async () => {
 });
 
 test('a failing source does not affect others, backs off and keeps its data', options, async () => {
-  const world = new World();
+  const world = new World(writer, start);
   const select = ({ sourceType }) => ['service_status', 'rss_changelog'].includes(sourceType);
   await world.run(select);
   const stored = await snapshot();
-  world.overrides = [({ url }) => url.hostname === 'status.x.ai' ? { body: '<html>changed</html>' }
+  world.overrides = [({ url }) => url.hostname === 'www.githubstatus.com' ? { body: '<html>changed</html>' }
     : url.hostname === 'cursor.com' ? { body: '<html></html>' } : null];
   for (const wait of [60, 1, 2]) {
     world.now += wait * minute;
     const { results } = await world.run(select);
-    assert.deepEqual(results.filter(({ outcome }) => outcome === 'failed').map(({ toolId }) => toolId), ['cursor', 'cursor']);
+    assert.deepEqual(results.filter(({ outcome }) => outcome === 'failed').map(({ toolId }) => toolId), ['github-copilot', 'cursor']);
   }
-  const failed = await state('cursor', 'service_status');
+  const failed = await state('github-copilot', 'service_status');
   assert.deepEqual([failed.consecutive_failures, failed.last_error_code], [3, 'RESPONSE_INVALID']);
   assert.equal(failed.retry_after_at.getTime(), world.now + 4 * minute);
   assert.ok(world.logger.messages.some(message => message.includes('failed 3 times in a row')));
@@ -299,11 +219,11 @@ test('a failing source does not affect others, backs off and keeps its data', op
   world.overrides = [];
   world.now += 4 * minute;
   await world.run(select);
-  assert.equal((await state('cursor', 'service_status')).consecutive_failures, 0);
+  assert.equal((await state('github-copilot', 'service_status')).consecutive_failures, 0);
 });
 
 test('a GitHub limit stops all GitHub work, survives a restart and does not count as a source failure', options, async () => {
-  const world = new World();
+  const world = new World(writer, start);
   world.overrides = [({ url }) => url.hostname === 'api.github.com' ? { status: 429, headers: { 'retry-after': '900' } } : null];
   const first = await world.run();
   assert.equal(first.requests.filter(({ url }) => url.hostname === 'api.github.com').length, 1);
@@ -320,7 +240,7 @@ test('a GitHub limit stops all GitHub work, survives a restart and does not coun
 });
 
 test('no transaction is open during an outbound request', options, async () => {
-  const world = new World();
+  const world = new World(writer, start);
   let checkedCount = 0;
   world.overrides = [async () => {
     const open = await database.admin.query(`SELECT state FROM pg_stat_activity
@@ -334,7 +254,7 @@ test('no transaction is open during an outbound request', options, async () => {
 });
 
 test('channel and service status history records changes only', options, async () => {
-  const world = new World();
+  const world = new World(writer, start);
   const select = ({ toolId, sourceType }) => toolId === 'claude-code' && ['npm_tags', 'service_status'].includes(sourceType);
   await world.run(select);
   const component = world.statuses['claude-code'].components.find(({ name }) => name === 'Claude Code');
@@ -366,16 +286,16 @@ test('retention deletes only old pre-releases and issues', options, async () => 
   await insertRelease('recent preview', true, 89);
   await insertIssue(1, 181);
   await insertIssue(2, 179);
-  await new World().run(({ sourceType }) => sourceType === 'retention');
+  await new World(writer, start).run(({ sourceType }) => sourceType === 'retention');
   const { releases, issues } = await snapshot();
   assert.deepEqual(releases.map(({ external_id: id }) => id), ['old stable', 'recent preview']);
   assert.deepEqual(issues.map(({ issue_number: number }) => number), [2]);
 });
 
 test('a stopped or slow collector keeps finished pages and releases its lease', options, async () => {
-  const world = new World();
+  const world = new World(writer, start);
   world.issues['openai-codex'] = Array.from({ length: 150 }, (_, index) => issue(index + 1, start - day + index * minute));
-  await world.run(only('openai-codex', 'github_issues'));
+  await world.run(only('openai-codex', 'github_releases', 'github_releases_initial', 'github_issues'));
   const history = only('openai-codex', 'github_issues_initial');
   let searches = 0;
   const hangOnSecondPage = ({ signal }) => ++searches % 2 === 0 && new Promise((resolve, reject) => {

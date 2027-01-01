@@ -6,6 +6,7 @@ const { cleanText } = require('../../../dist/ai-dev-radar/mappers/external-text'
 const { GithubIssueMapper } = require('../../../dist/ai-dev-radar/mappers/github-issue.mapper');
 const { GithubReleaseMapper } = require('../../../dist/ai-dev-radar/mappers/github-release.mapper');
 const { ServiceStatusMapper } = require('../../../dist/ai-dev-radar/mappers/service-status.mapper');
+const { findFixedIssueNumbers } = require('../../../dist/ai-dev-radar/parsers/fix-reference-parser');
 const { parseRss } = require('../../../dist/ai-dev-radar/parsers/rss-parser');
 const { readFixture, readJsonFixture } = require('./support/fake-sources.cjs');
 
@@ -114,4 +115,33 @@ test('text that PostgreSQL cannot store is removed', () => {
   assert.equal(cleanText('a\u0000b\uD83D', 10), 'ab');
   assert.equal(cleanText('ab😀', 3), 'ab');
   assert.equal(cleanText('ab😀', 4), 'ab😀');
+});
+
+test('versions are read only from the version field of an issue template', () => {
+  const read = (toolId, body) => convertIssue(toolId, { ...issues[toolId][0], body }).affectedVersionCandidates;
+  const claude = answer => read('claude-code', `### Is this a regression?\n\nYes\n\n### Claude Code Version\n\n${answer}\n\n### Platform\n\n9.9.9`);
+  assert.deepEqual(claude('2.1.358 (Claude Code)'), ['2.1.358']);
+  assert.deepEqual(claude('Claude 20.3155.2.0, Claude Code v2.1.358.'), ['2.1.358']);
+  assert.deepEqual(claude('2.1.359-ccs.sha76a4a56861d1'), ['2.1.359-ccs.sha76a4a56861d1']);
+  assert.deepEqual(claude('_No response_'), []);
+  assert.deepEqual(read('claude-code', 'Broken since 2.1.358'), []);
+  assert.deepEqual(read('openai-codex', '### What version of Codex CLI is running?\n\n`codex-cli 0.180.0-alpha.5.1`'), ['0.180.0-alpha.5.1']);
+  assert.deepEqual(read('google-antigravity', '### Antigravity CLI Version\n\n1.6.7. Also seen on 1.6.6.'), ['1.6.7', '1.6.6']);
+  assert.deepEqual(read('gemini-cli', '### Client information\n\n0.74.1'), []);
+});
+
+test('bot labels never raise the evidence level, and maintainer labels do', () => {
+  const evidence = (toolId, name) => {
+    const { evidenceLevel, evidenceRule } = convertIssue(toolId, { ...issues[toolId][0], pull_request: undefined, labels: [{ name }] });
+    return [evidenceLevel, evidenceRule];
+  };
+  assert.deepEqual(evidence('claude-code', 'has repro'), ['reported', 'none']);
+  assert.deepEqual(evidence('cline', 'Investigation Needed'), ['acknowledged', 'label:Investigation Needed']);
+});
+
+test('fix references need a fix in the same line and the same repository', () => {
+  const notes = ['- Fixed a crash (anthropics/claude-code#103253, #7)', '- Added a setting (#8)', '- Fixed in other/project#9',
+    '- fix(core): text https://github.com/anthropics/claude-code/issues/10', '- Fixed https://github.com/anthropics/claude-code/pull/11',
+    '- Prefix change #12'].join('\n');
+  assert.deepEqual(findFixedIssueNumbers(notes, 'anthropics/claude-code'), [103253, 7, 10]);
 });

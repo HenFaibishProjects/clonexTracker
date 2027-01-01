@@ -83,14 +83,20 @@ test('the existing application starts and responds for every Radar failure', asy
       assert.ok(expectedStates.includes(JSON.parse(body).status), `${name}: ${body}`);
       assert.deepEqual(Object.keys(JSON.parse(body)).sort(), ['checkedAt', 'status']);
       assert.ok(!body.includes(secret) && !body.includes('127.0.0.1'));
+      for (const path of ['overview', 'timeline', 'tools/cline/issues']) {
+        const unavailable = await fetch(`${url}/api/ai-dev-radar/${path}`);
+        assert.deepEqual([unavailable.status, (await unavailable.json()).code], [503, 'RADAR_UNAVAILABLE'], `${name}: ${path}`);
+      }
     });
   }
 });
 
-test('Radar exposes only its read-only health route', async () => {
+test('Radar exposes only read-only routes', async () => {
   await withApplication({}, async url => {
     for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
-      assert.equal((await fetch(`${url}/api/ai-dev-radar/health`, { method })).status, 404, method);
+      for (const path of ['health', 'overview', 'timeline', 'tools/cline/releases']) {
+        assert.equal((await fetch(`${url}/api/ai-dev-radar/${path}`, { method })).status, 404, `${method} ${path}`);
+      }
     }
     for (const path of ['', '/users', '/tools', '/health/details']) {
       assert.equal((await fetch(`${url}/api/ai-dev-radar${path}`)).status, 404, path);
@@ -172,7 +178,7 @@ test('Radar code has no dependency on other application modules', () => {
       assert.ok(parents <= depth, `${file} imports ${path}`);
     }
   }
-  for (const directory of ['collect.ts', 'collectors', 'configuration', 'database', 'http', 'mappers', 'parsers', 'radar-', 'repositories']) {
+  for (const directory of ['collect.ts', 'collectors', 'configuration', 'database', 'http', 'mappers', 'parsers', 'radar-', 'repositories', 'signals']) {
     for (const file of files.filter(candidate => candidate.startsWith(directory))) {
       assert.doesNotMatch(readFileSync(join(root, file), 'utf8'), /@nestjs/, `${file} must run without NestJS`);
     }

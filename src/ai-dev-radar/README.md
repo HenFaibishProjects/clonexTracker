@@ -55,6 +55,7 @@ The command reads only its environment and does not load `.env`. `--tool` and `-
 | `github_issues` | Issues updated since the stored cursor, oldest first, with a 3-minute overlap |
 | `github_releases_initial`, `github_issues_initial` | One first load of 90 days of releases and 30 days of issues |
 | `github_releases_reconcile`, `github_issues_reconcile` | Daily second reading of 30 days of releases and 2 days of issue updates |
+| `version_signals` | Links issues to fixes in release notes and evaluates stable versions. Makes no requests |
 | `retention` | Deletes pre-releases after 90 days and issues 180 days after their last update |
 
 - **State:** each tool and source has one `source_state` row with its cursor, ETag, lease and failures. Data and cursor are saved in the same transaction, after the request. A collector that lost its lease cannot write.
@@ -62,8 +63,40 @@ The command reads only its environment and does not load `.env`. `--tool` and `-
 - **Failures:** temporary errors are retried twice. After that, the source waits 1 minute, doubling up to 60 minutes. Other sources continue.
 - **Rate limits:** waiting periods are stored under the tool id `_rate_limit`, apply to every source of that host, and survive a restart. First loads and reconciliation stop below 20% of the allowance.
 - **Limits:** 30 seconds and 16 MB per response, 2 minutes per source, and no new source after 7 minutes.
-- **Classification:** only the labels, types and template headings listed in the provider registry are used. Other issues are not stored, and a stored issue is deleted when it stops matching. Every issue has the evidence level `reported` until Phase 3.
+- **Classification:** only the labels, types and template headings listed in the provider registry are used. Other issues are not stored, and a stored issue is deleted when it stops matching.
+- **Versions:** an affected version comes only from the version field of an issue template, and only if that release is stored.
+- **Evidence:** `reported` by default, `acknowledged` for labels applied by maintainers, `fixed` for issues closed as completed and named in a fix line of the release notes. Labels applied by bots do not raise the level.
+- **Status sources:** a `service_status` source is collected only if `isAccessVerified` is `true` in the registry.
 - **Not stored:** issue authors, bodies and comments.
+
+## Version signals
+
+Evaluated for stable versions, in this order:
+
+| Signal | Rule |
+| --- | --- |
+| `too_early` | Less than 48 hours old |
+| `superseded_quickly` | Replaced by a higher stable version within 24 hours |
+| `not_enough_data` | No regression data, or fewer than 3 earlier versions with data |
+| `elevated_reports` | At least 5 regressions and twice the median of up to 5 earlier versions |
+| `no_unusual_signal` | None of the above |
+
+Reports count if they were created within 7 days of the release, name that version and are not duplicates. Versions released before issue collection began have `null` counts. Only Claude Code currently labels regressions, so other tools receive `not_enough_data` unless an earlier rule applies.
+
+## API
+
+All routes are `GET` under `/api/ai-dev-radar`, read only from the database, and return 503 `RADAR_UNAVAILABLE` while Radar is disabled.
+
+| Route | Parameters |
+| --- | --- |
+| `/health` | |
+| `/overview` | |
+| `/timeline` | `tool`, `type` (`release`, `service_status`), `includePrerelease`, `cursor`, `limit` |
+| `/tools/:toolId/releases` | `includePrerelease`, `cursor`, `limit` |
+| `/tools/:toolId/issues` | `kind`, `evidenceLevel`, `version`, `state`, `cursor`, `limit` |
+| `/tools/:toolId/compare` | `from`, `to` |
+
+`limit` is 30 by default and at most 100. Unknown parameters are refused. Errors contain `statusCode`, `code` and `message`, and are not cached. The backend must use the same interval settings as the collector, because they decide when data is stale.
 
 To add a tool that uses existing source types, add one entry to `configuration/provider-registry.ts` and recorded test data.
 

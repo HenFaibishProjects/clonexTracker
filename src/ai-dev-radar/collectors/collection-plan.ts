@@ -3,7 +3,7 @@ import {
   RECONCILED_RELEASES_MILLISECONDS, RELEASE_OVERLAP_MILLISECONDS,
 } from '../configuration/collection-windows';
 import {
-  GithubIssuesSource, GithubReleasesSource, RadarSource, RadarTool,
+  findEnabledSources, GithubIssuesSource, GithubReleasesSource, RadarSource, RadarTool,
 } from '../configuration/provider-registry';
 import { RadarIntervals } from '../configuration/radar-intervals';
 import { RadarHttpClient } from '../http/radar-http-client';
@@ -15,12 +15,14 @@ import { NpmTagsCollector } from './npm-tags.collector';
 import { RetentionCollector } from './retention.collector';
 import { ServiceStatusCollector } from './service-status.collector';
 import { SourceJobDefinition } from './source-job';
+import { VersionSignalsCollector } from './version-signals.collector';
 
 export const MAINTENANCE_TOOL_ID = '_maintenance';
 
 const SOURCE_TYPE_ORDER = [
   'service_status', 'github_releases', 'npm_tags', 'rss_changelog', 'github_issues', 'retention',
   'github_releases_initial', 'github_issues_initial', 'github_releases_reconcile', 'github_issues_reconcile',
+  'version_signals',
 ];
 
 export function createCollectionPlan(
@@ -33,10 +35,13 @@ export function createCollectionPlan(
     job: 'reconciliation',
     sourceType: 'retention',
     intervalMinutes: intervals.reconciliation,
-    requiredSourceType: null,
+    requiredSourceTypes: [],
     collector: new RetentionCollector(),
   };
-  const sourceJobs = tools.flatMap((tool) => tool.sources.flatMap((source) => planSource(tool.id, source, intervals, http)));
+  const sourceJobs = tools.flatMap((tool) => [
+    ...findEnabledSources(tool).flatMap((source) => planSource(tool.id, source, intervals, http)),
+    ...planSignals(tool, intervals),
+  ]);
   const position = (definition: SourceJobDefinition): number => SOURCE_TYPE_ORDER.indexOf(definition.sourceType);
   return [...sourceJobs, retention].sort((first, second) => position(first) - position(second));
 }
@@ -45,13 +50,27 @@ export function usesGithub(definition: SourceJobDefinition): boolean {
   return definition.sourceType.startsWith('github_');
 }
 
+function planSignals(tool: RadarTool, intervals: RadarIntervals): SourceJobDefinition[] {
+  const releases = tool.sources.find((source) => source.type === 'github_releases');
+  const issues = tool.sources.find((source) => source.type === 'github_issues');
+  if (!releases) return [];
+  return [{
+    toolId: tool.id,
+    job: 'releases',
+    sourceType: 'version_signals',
+    intervalMinutes: intervals.releases,
+    requiredSourceTypes: ['github_releases'],
+    collector: new VersionSignalsCollector(releases.repository, issues?.rules ?? null),
+  }];
+}
+
 function planSource(
   toolId: string,
   source: RadarSource,
   intervals: RadarIntervals,
   http: RadarHttpClient,
 ): SourceJobDefinition[] {
-  const base = { toolId, sourceType: source.type, requiredSourceType: null };
+  const base = { toolId, sourceType: source.type, requiredSourceTypes: [] };
   switch (source.type) {
     case 'github_releases':
       return planReleases(toolId, source, intervals, http);
@@ -87,7 +106,7 @@ function planReleases(
       job: 'releases',
       sourceType: 'github_releases',
       intervalMinutes: intervals.releases,
-      requiredSourceType: null,
+      requiredSourceTypes: [],
       collector: new GithubReleasesCollector(http, source, {
         milliseconds: RELEASE_OVERLAP_MILLISECONDS, startsAtCursor: true, isOptional: false,
       }),
@@ -97,7 +116,7 @@ function planReleases(
       job: 'releases',
       sourceType: 'github_releases_initial',
       intervalMinutes: 'once',
-      requiredSourceType: 'github_releases',
+      requiredSourceTypes: ['github_releases'],
       collector: new GithubReleasesCollector(http, source, {
         milliseconds: INITIAL_RELEASES_MILLISECONDS, startsAtCursor: false, isOptional: true,
       }),
@@ -107,7 +126,7 @@ function planReleases(
       job: 'reconciliation',
       sourceType: 'github_releases_reconcile',
       intervalMinutes: intervals.reconciliation,
-      requiredSourceType: 'github_releases_initial',
+      requiredSourceTypes: ['github_releases_initial'],
       collector: new GithubReleasesCollector(http, source, {
         milliseconds: RECONCILED_RELEASES_MILLISECONDS, startsAtCursor: false, isOptional: true,
       }),
@@ -127,7 +146,7 @@ function planIssues(
       job: 'issueUpdates',
       sourceType: 'github_issues',
       intervalMinutes: Math.min(intervals.newIssues, intervals.issueUpdates),
-      requiredSourceType: null,
+      requiredSourceTypes: [],
       collector: new GithubIssueUpdatesCollector(http, source, {
         firstWindowMilliseconds: 0,
         overlapMilliseconds: ISSUE_OVERLAP_MILLISECONDS,
@@ -140,7 +159,7 @@ function planIssues(
       job: 'newIssues',
       sourceType: 'github_issues_initial',
       intervalMinutes: 'once',
-      requiredSourceType: 'github_issues',
+      requiredSourceTypes: ['github_issues', 'github_releases_initial'],
       collector: new GithubIssueHistoryCollector(http, source),
     },
     {
@@ -148,7 +167,7 @@ function planIssues(
       job: 'reconciliation',
       sourceType: 'github_issues_reconcile',
       intervalMinutes: intervals.reconciliation,
-      requiredSourceType: 'github_issues_initial',
+      requiredSourceTypes: ['github_issues_initial'],
       collector: new GithubIssueUpdatesCollector(http, source, {
         firstWindowMilliseconds: RECONCILED_ISSUES_MILLISECONDS,
         overlapMilliseconds: 0,

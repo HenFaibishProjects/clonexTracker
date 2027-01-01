@@ -1,11 +1,14 @@
 import { z } from 'zod';
 import { GithubIssueRules } from '../configuration/provider-registry';
-import { IssueKind, IssueRecord } from '../repositories/issue.repository';
+import { EvidenceLevel, IssueKind, IssueRecord } from '../repositories/issue.repository';
 import { cleanText, isLinkTo, readDate } from './external-text';
 
 const MAXIMUM_TITLE_LENGTH = 500;
 const MAXIMUM_LABEL_LENGTH = 100;
 const MAXIMUM_RULE_LENGTH = 80;
+const MAXIMUM_VERSION_LENGTH = 80;
+const MAXIMUM_VERSION_CANDIDATES = 5;
+const VERSION_IN_TEXT = /(?:^|[^\d.\w]|\bv)(\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?)(?!\.?\d)/g;
 
 const githubIssueSchema = z.object({
   number: z.number().int().positive(),
@@ -24,6 +27,11 @@ const githubIssueSchema = z.object({
 
 interface Classification {
   readonly kind: IssueKind;
+  readonly rule: string;
+}
+
+interface Evidence {
+  readonly level: EvidenceLevel;
   readonly rule: string;
 }
 
@@ -47,6 +55,7 @@ export class GithubIssueMapper {
       .map((label) => cleanText((typeof label === 'string' ? label : label.name) ?? '', MAXIMUM_LABEL_LENGTH))
       .filter((label) => label !== '');
     const classification = this.classify(rules, labels, issue);
+    const evidence = this.findEvidence(rules, labels);
     return {
       toolId,
       issueNumber: issue.number,
@@ -57,11 +66,38 @@ export class GithubIssueMapper {
       labels,
       kind: classification.kind,
       classificationRule: classification.rule.slice(0, MAXIMUM_RULE_LENGTH),
+      evidenceLevel: evidence.level,
+      evidenceRule: evidence.rule.slice(0, MAXIMUM_RULE_LENGTH),
+      affectedVersionCandidates: this.readVersions(issue.body ?? '', rules.affectedVersionHeading),
+      lastWorkingVersionCandidates: this.readVersions(issue.body ?? '', rules.lastWorkingVersionHeading),
       isDuplicate: issue.state_reason === 'duplicate' || labels.some((label) => rules.duplicateLabels.includes(label)),
       createdAt,
       updatedAt,
       closedAt: issue.closed_at ? readDate(issue.closed_at) : null,
     };
+  }
+
+  private findEvidence(rules: GithubIssueRules, labels: readonly string[]): Evidence {
+    const acknowledgedLabel = labels.find((label) => rules.acknowledgedLabels.includes(label));
+    return acknowledgedLabel
+      ? { level: 'acknowledged', rule: `label:${acknowledgedLabel}` }
+      : { level: 'reported', rule: 'none' };
+  }
+
+  private readVersions(body: string, heading: string | null): string[] {
+    if (heading === null) return [];
+    const lines = body.split('\n').map((line) => line.trim());
+    const headingIndex = lines.indexOf(`### ${heading}`);
+    if (headingIndex === -1) return [];
+
+    const followingLines = lines.slice(headingIndex + 1);
+    const nextHeadingIndex = followingLines.findIndex((line) => line.startsWith('#'));
+    const answer = (nextHeadingIndex === -1 ? followingLines : followingLines.slice(0, nextHeadingIndex))
+      .find((line) => line !== '') ?? '';
+    return [...answer.matchAll(VERSION_IN_TEXT)]
+      .map((match) => match[1])
+      .filter((version) => version.length <= MAXIMUM_VERSION_LENGTH)
+      .slice(0, MAXIMUM_VERSION_CANDIDATES);
   }
 
   private classify(rules: GithubIssueRules, labels: readonly string[], issue: GithubIssue): Classification {

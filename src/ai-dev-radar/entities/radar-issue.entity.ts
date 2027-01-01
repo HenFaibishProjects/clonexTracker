@@ -38,6 +38,9 @@ export class RadarIssue {
   @Column({ name: 'classification_rule', type: 'varchar', length: 80 })
   classificationRule!: string;
 
+  @Column({ name: 'evidence_rule', type: 'varchar', length: 80, default: 'none' })
+  evidenceRule!: string;
+
   @Column({ name: 'is_duplicate', type: 'boolean', default: false })
   isDuplicate!: boolean;
 

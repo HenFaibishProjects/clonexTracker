@@ -39,6 +39,7 @@ CREATE TABLE ai_dev_radar.issues (
   kind varchar(20) NOT NULL,
   evidence_level varchar(20) NOT NULL,
   classification_rule varchar(80) NOT NULL,
+  evidence_rule varchar(80) NOT NULL DEFAULT 'none',
   is_duplicate boolean NOT NULL DEFAULT false,
   affected_version varchar(80),
   last_working_version varchar(80),

@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { readRadarConfiguration } = require('../../../dist/ai-dev-radar/configuration/radar-configuration');
+const { createCollectionPlan } = require('../../../dist/ai-dev-radar/collectors/collection-plan');
 const { readCollectorConfiguration } = require('../../../dist/ai-dev-radar/configuration/collector-configuration');
 const {
   RADAR_TOOLS, describeCoverage, findEnabledTools, parseReleaseTag,
@@ -80,7 +81,7 @@ test('registry contains exactly the approved tools and permitted HTTPS sources',
 
 test('coverage exposes missing sources instead of implying zero reports', () => {
   assert.deepEqual(describeCoverage(tool('cursor')),
-    { releases: 'changelog_only', prereleases: 'unavailable', issues: 'unavailable', serviceStatus: 'official' });
+    { releases: 'changelog_only', prereleases: 'unavailable', issues: 'unavailable', serviceStatus: 'unavailable' });
   assert.match(tool('cursor').notice, /not available.*does not indicate stability/);
   assert.equal(describeCoverage(tool('google-antigravity')).serviceStatus, 'unavailable');
   assert.equal(describeCoverage(tool('openai-codex')).prereleases, 'versioned');
@@ -119,4 +120,12 @@ test('the collector needs writer access, and GitHub access must be chosen explic
   const invalid = collector({ AI_RADAR_GITHUB_TOKEN: `${token}\nX-Other: 1` });
   assert.equal(invalid.status, 'invalid');
   assert.ok(!invalid.problems.join().includes(token));
+});
+
+test('status sources without verified access are never collected or shown as covered', () => {
+  const verified = RADAR_TOOLS.filter(candidate => describeCoverage(candidate).serviceStatus === 'official').map(({ id }) => id);
+  assert.deepEqual(verified, ['claude-code', 'github-copilot']);
+  const planned = createCollectionPlan(RADAR_TOOLS, readRadarConfiguration(environment(), 'reader').intervals, null)
+    .filter(({ sourceType }) => sourceType === 'service_status').map(({ toolId }) => toolId);
+  assert.deepEqual(planned, ['claude-code', 'github-copilot']);
 });

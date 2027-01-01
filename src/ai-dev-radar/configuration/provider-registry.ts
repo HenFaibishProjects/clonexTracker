@@ -13,6 +13,9 @@ export interface GithubIssueRules {
   readonly bugTemplateHeading: string | null;
   readonly regressionLabels: readonly string[];
   readonly duplicateLabels: readonly string[];
+  readonly acknowledgedLabels: readonly string[];
+  readonly affectedVersionHeading: string | null;
+  readonly lastWorkingVersionHeading: string | null;
 }
 
 export interface GithubIssuesSource {
@@ -38,6 +41,7 @@ export interface ServiceStatusSource {
   readonly type: 'service_status';
   readonly url: string;
   readonly components: readonly string[];
+  readonly isAccessVerified: boolean;
 }
 
 export type RadarSource =
@@ -76,6 +80,9 @@ const NO_ISSUE_RULES: GithubIssueRules = {
   bugTemplateHeading: null,
   regressionLabels: [],
   duplicateLabels: [],
+  acknowledgedLabels: [],
+  affectedVersionHeading: null,
+  lastWorkingVersionHeading: null,
 };
 
 export const RADAR_TOOLS: readonly RadarTool[] = [
@@ -96,10 +103,22 @@ export const RADAR_TOOLS: readonly RadarTool[] = [
       {
         type: 'github_issues',
         repository: 'anthropics/claude-code',
-        rules: { ...NO_ISSUE_RULES, bugLabels: ['bug'], regressionLabels: ['regression'], duplicateLabels: ['duplicate'] },
+        rules: {
+          ...NO_ISSUE_RULES,
+          bugLabels: ['bug'],
+          regressionLabels: ['regression'],
+          duplicateLabels: ['duplicate'],
+          affectedVersionHeading: 'Claude Code Version',
+          lastWorkingVersionHeading: 'Last Working Version',
+        },
       },
       { type: 'npm_tags', packageName: '@anthropic-ai/claude-code', channels: ['stable', 'latest', 'next'] },
-      { type: 'service_status', url: 'https://status.claude.com/api/v2/summary.json', components: ['Claude Code'] },
+      {
+        type: 'service_status',
+        url: 'https://status.claude.com/api/v2/summary.json',
+        components: ['Claude Code'],
+        isAccessVerified: true,
+      },
     ],
   },
   {
@@ -119,13 +138,18 @@ export const RADAR_TOOLS: readonly RadarTool[] = [
       {
         type: 'github_issues',
         repository: 'openai/codex',
-        rules: { ...NO_ISSUE_RULES, bugLabels: ['bug'] },
+        rules: {
+          ...NO_ISSUE_RULES,
+          bugLabels: ['bug'],
+          affectedVersionHeading: 'What version of Codex CLI is running?',
+        },
       },
       { type: 'npm_tags', packageName: '@openai/codex', channels: ['latest', 'alpha'] },
       {
         type: 'service_status',
         url: 'https://status.openai.com/api/v2/summary.json',
         components: ['CLI', 'VS Code extension', 'Codex API'],
+        isAccessVerified: false,
       },
     ],
   },
@@ -146,7 +170,7 @@ export const RADAR_TOOLS: readonly RadarTool[] = [
       {
         type: 'github_issues',
         repository: 'github/copilot-cli',
-        rules: { ...NO_ISSUE_RULES, bugTypes: ['Bug'] },
+        rules: { ...NO_ISSUE_RULES, bugTypes: ['Bug'], affectedVersionHeading: 'Affected version' },
       },
       { type: 'npm_tags', packageName: '@github/copilot', channels: ['latest', 'prerelease'] },
       {
@@ -159,6 +183,7 @@ export const RADAR_TOOLS: readonly RadarTool[] = [
         type: 'service_status',
         url: 'https://www.githubstatus.com/api/v2/summary.json',
         components: ['Copilot', 'Copilot AI Model Providers'],
+        isAccessVerified: true,
       },
     ],
   },
@@ -178,6 +203,7 @@ export const RADAR_TOOLS: readonly RadarTool[] = [
         type: 'service_status',
         url: 'https://status.x.ai/api/compat/summary.json',
         components: ['IDE', 'Third-party Model Providers'],
+        isAccessVerified: false,
       },
     ],
   },
@@ -198,7 +224,12 @@ export const RADAR_TOOLS: readonly RadarTool[] = [
       {
         type: 'github_issues',
         repository: 'google-antigravity/antigravity-cli',
-        rules: { ...NO_ISSUE_RULES, bugLabels: ['bug'], duplicateLabels: ['duplicate'] },
+        rules: {
+          ...NO_ISSUE_RULES,
+          bugLabels: ['bug'],
+          duplicateLabels: ['duplicate'],
+          affectedVersionHeading: 'Antigravity CLI Version',
+        },
       },
     ],
   },
@@ -241,7 +272,13 @@ export const RADAR_TOOLS: readonly RadarTool[] = [
       {
         type: 'github_issues',
         repository: 'cline/cline',
-        rules: { ...NO_ISSUE_RULES, bugLabels: ['Bug'], bugTemplateHeading: 'What happened?' },
+        rules: {
+          ...NO_ISSUE_RULES,
+          bugLabels: ['Bug'],
+          bugTemplateHeading: 'What happened?',
+          acknowledgedLabels: ['Investigation Needed'],
+          affectedVersionHeading: 'Cline Version',
+        },
       },
     ],
   },
@@ -251,9 +288,14 @@ export function findEnabledTools(tools: readonly RadarTool[] = RADAR_TOOLS): Rad
   return tools.filter((tool) => tool.isEnabled);
 }
 
+export function findEnabledSources(tool: RadarTool): RadarSource[] {
+  return tool.sources.filter((source) => source.type !== 'service_status' || source.isAccessVerified);
+}
+
 export function describeCoverage(tool: RadarTool): RadarCoverage {
-  const releases = tool.sources.find((source) => source.type === 'github_releases');
-  const hasSource = (type: RadarSource['type']): boolean => tool.sources.some((source) => source.type === type);
+  const sources = findEnabledSources(tool);
+  const releases = sources.find((source) => source.type === 'github_releases');
+  const hasSource = (type: RadarSource['type']): boolean => sources.some((source) => source.type === type);
   const changelogCoverage = hasSource('rss_changelog') ? 'changelog_only' : 'unavailable';
 
   return {

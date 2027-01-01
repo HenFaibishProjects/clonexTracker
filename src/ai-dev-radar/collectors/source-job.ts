@@ -16,7 +16,7 @@ export interface SourceJobDefinition {
   readonly job: RadarJob;
   readonly sourceType: string;
   readonly intervalMinutes: number | 'once';
-  readonly requiredSourceType: string | null;
+  readonly requiredSourceTypes: readonly string[];
   readonly collector: SourceCollector;
 }
 
@@ -51,7 +51,7 @@ export class SourceJob implements RadarCollector {
   }
 
   async collect(signal: AbortSignal): Promise<RadarCollectionOutcome> {
-    if (!this.canRun(await this.states.find(this.definition)) || !(await this.isRequirementMet())) return 'skipped';
+    if (!this.canRun(await this.states.find(this.definition)) || !(await this.areRequirementsMet())) return 'skipped';
 
     signal.throwIfAborted();
     const lease: SourceLease = { toolId: this.toolId, sourceType: this.sourceType, owner: randomUUID() };
@@ -119,10 +119,12 @@ export class SourceJob implements RadarCollector {
     return this.options.ignoresSchedule || isDue(state, this.definition.intervalMinutes, now);
   }
 
-  private async isRequirementMet(): Promise<boolean> {
-    const { toolId, requiredSourceType } = this.definition;
-    if (requiredSourceType === null) return true;
-    const requiredState = await this.states.find({ toolId, sourceType: requiredSourceType });
-    return requiredState !== null && requiredState.lastSuccessAt !== null;
+  private async areRequirementsMet(): Promise<boolean> {
+    const { toolId, requiredSourceTypes } = this.definition;
+    for (const sourceType of requiredSourceTypes) {
+      const requiredState = await this.states.find({ toolId, sourceType });
+      if (requiredState === null || requiredState.lastSuccessAt === null) return false;
+    }
+    return true;
   }
 }

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:sy="http://purl.org/rss/1.0/modules/syndication/">
+<channel>
+<title>GitHub Changelog</title>
+<atom:link href="https://blog.github.com/changelog/feed/" rel="self" type="application/rss+xml" />
+<link>https://blog.github.com/changelog/</link>
+<description>Updates, ideas, and inspiration from GitHub to help developers build and design software.</description>
+<lastBuildDate>Sat, 26 Dec 2026 20:43:11 +0000</lastBuildDate>
+<language>en-US</language>
+<sy:updatePeriod>hourly</sy:updatePeriod>
+<sy:updateFrequency>1</sy:updateFrequency>
+<item>
+<title>Automations cron trigger and more in Copilot for JetBrains</title>
+<link>https://blog.github.com/changelog/2026-12-24-automations-cron-trigger-and-more-in-copilot-for-jetbrains/</link>
+<pubDate>Thu, 24 Dec 2026 19:35:18 +0000</pubDate>
+<category domain="changelog-type"><![CDATA[Release]]></category>
+<category domain="changelog-label"><![CDATA[Copilot]]></category>
+<guid isPermaLink="false">https://github.blog/changelog/2026-12-24-automations-cron-trigger-and-more-in-copilot-for-jetbrains</guid>
+<description><![CDATA[<p>Shortened <b>summary</b>.</p>]]></description>
+</item>
+<item>
+<title>Claude Opus 5.6 and Claude Sonnet 5.6 in GitHub Copilot</title>
+<link>https://blog.github.com/changelog/2026-12-21-claude-opus-5-6-and-claude-sonnet-5-6-in-github-copilot/</link>
+<pubDate>Mon, 21 Dec 2026 22:00:36 +0000</pubDate>
+<category domain="changelog-type"><![CDATA[Release]]></category>
+<category domain="changelog-label"><![CDATA[Copilot]]></category>
+<guid isPermaLink="false">https://github.blog/changelog/2026-12-21-claude-opus-5-6-and-claude-sonnet-5-6-in-github-copilot</guid>
+<description><![CDATA[<p>Shortened <b>summary</b>.</p>]]></description>
+</item>
+<item>
+<title>Secret scanning adds Anthropic and Baseten detectors</title>
+<link>https://blog.github.com/changelog/2026-12-26-secret-scanning-adds-anthropic-and-baseten-detectors/</link>
+<pubDate>Sat, 26 Dec 2026 20:43:11 +0000</pubDate>
+<category domain="changelog-type"><![CDATA[Improvement]]></category>
+<category domain="changelog-label"><![CDATA[Application Security]]></category>
+<guid isPermaLink="false">https://github.blog/changelog/2026-12-26-secret-scanning-adds-anthropic-and-baseten-detectors</guid>
+<description><![CDATA[<p>Shortened <b>summary</b>.</p>]]></description>
+</item>
+</channel>
+</rss>
